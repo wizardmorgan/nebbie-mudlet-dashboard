@@ -3078,6 +3078,35 @@ do
   NebbieDash.groupFollow = true
 end
 
+-- Sigilli → gt: frase zona → gt <testo>.
+do
+  check("sigilli: helpers",
+    type(NebbieDash.isSigilliGtLine) == "function"
+      and type(NebbieDash.sigilliGtSend) == "function"
+      and type(NebbieDash.cmdSigilliGt) == "function")
+  check("sigilli: match frase",
+    NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo") == true)
+  check("sigilli: match strip colori",
+    NebbieDash.isSigilliGtLine("$c0015I sigilli cedono su ogni cumulo") == true)
+  check("sigilli: match spazi",
+    NebbieDash.isSigilliGtLine("  I sigilli cedono su ogni cumulo  ") == true)
+  check("sigilli: no match altra riga",
+    NebbieDash.isSigilliGtLine("I sigilli restano intatti") == false)
+  NebbieDash.sigilliGt = true
+  NebbieDash.sigilliGtText = "avanti tutti"
+  NebbieDash._sigilliGtAt = nil
+  check("sigilli: canFire ok", NebbieDash.sigilliGtCanFire() == true)
+  NebbieDash.sigilliGt = false
+  check("sigilli: canFire off", NebbieDash.sigilliGtCanFire() == false)
+  NebbieDash.sigilliGt = true
+  NebbieDash.sigilliGtText = ""
+  NebbieDash.prefs = NebbieDash.prefs or {}
+  NebbieDash.prefs.sigilli_gt_text = ""
+  check("sigilli: canFire senza testo", NebbieDash.sigilliGtCanFire() == false)
+  NebbieDash.sigilliGtText = "sigilli cedono!"
+  NebbieDash.prefs.sigilli_gt_text = "sigilli cedono!"
+end
+
 
 -- Font dashboard (nfont) in preferenze font_size.
 do

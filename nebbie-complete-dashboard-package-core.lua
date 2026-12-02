@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.48"
+local PKG_VER = "1.16.49"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -719,6 +719,10 @@ function NebbieDash.ensurePreferencesFile()
     "ach_port = 4000\n" ..
     "# group_follow = on         # segui capo (Head of group) in portal/pool\n" ..
     "group_follow = on\n" ..
+    "# sigilli_gt = on           # gt automatico su \"I sigilli cedono su ogni cumulo\"\n" ..
+    "sigilli_gt = on\n" ..
+    "# sigilli_gt_text = ...     # testo inviato con gt (nsigilli set ...)\n" ..
+    "sigilli_gt_text = sigilli cedono!\n" ..
     "# font_size = 15            # font MiniConsole dashboard (nfont; non sync VPS)\n" ..
     "font_size = 15\n" ..
     "auto_install_convert_to_userwindow = on\n"
@@ -753,6 +757,8 @@ function NebbieDash.loadPreferences()
     ach_page_size = 15,
     ach_port = 4000,
     group_follow = true,
+    sigilli_gt = true,
+    sigilli_gt_text = "sigilli cedono!",
     font_size = 15,
     auto_install_convert_to_userwindow = true,
   }
@@ -806,6 +812,10 @@ function NebbieDash.loadPreferences()
             if n and n >= 0 and n <= 65535 then NebbieDash.prefs.ach_port = math.floor(n) end
           elseif key == "group_follow" then
             NebbieDash.prefs.group_follow = NebbieDash.parsePreferencesBool(val)
+          elseif key == "sigilli_gt" then
+            NebbieDash.prefs.sigilli_gt = NebbieDash.parsePreferencesBool(val)
+          elseif key == "sigilli_gt_text" then
+            NebbieDash.prefs.sigilli_gt_text = val
           elseif key == "font_size" then
             local n = tonumber(val)
             if n and n >= 6 and n <= 24 then NebbieDash.prefs.font_size = math.floor(n) end
@@ -866,6 +876,14 @@ function NebbieDash.loadPreferences()
     NebbieDash.prefs.group_follow = true
   end
   NebbieDash.groupFollow = NebbieDash.prefs.group_follow ~= false
+  if NebbieDash.prefs.sigilli_gt == nil then
+    NebbieDash.prefs.sigilli_gt = true
+  end
+  NebbieDash.sigilliGt = NebbieDash.prefs.sigilli_gt ~= false
+  if NebbieDash.prefs.sigilli_gt_text == nil or NebbieDash.prefs.sigilli_gt_text == "" then
+    NebbieDash.prefs.sigilli_gt_text = "sigilli cedono!"
+  end
+  NebbieDash.sigilliGtText = tostring(NebbieDash.prefs.sigilli_gt_text)
 end
 
 function NebbieDash.savePreferencesFile()
@@ -906,6 +924,11 @@ function NebbieDash.savePreferencesFile()
     "ach_page_size = " .. tostring(math.floor(achPage)) .. "\n" ..
     "ach_port = " .. tostring(math.floor(achPort)) .. "\n" ..
     "group_follow = " .. ((NebbieDash.groupFollow ~= false) and "on" or "off") .. "\n" ..
+    "sigilli_gt = " .. ((NebbieDash.sigilliGt ~= false) and "on" or "off") .. "\n" ..
+    "sigilli_gt_text = " .. tostring(
+      (NebbieDash.sigilliGtText and NebbieDash.sigilliGtText ~= "" and NebbieDash.sigilliGtText)
+        or (NebbieDash.prefs and NebbieDash.prefs.sigilli_gt_text)
+        or "sigilli cedono!") .. "\n" ..
     "font_size = " .. tostring(math.floor(fontSize)) .. "\n" ..
     "auto_install_convert_to_userwindow = " ..
       ((NebbieDash.prefs and NebbieDash.prefs.auto_install_convert_to_userwindow ~= false) and "on" or "off") .. "\n"
@@ -1679,7 +1702,7 @@ NebbieDash.SHORTCUT_RESERVED = {
   nlayout = true, nchar = true, nclass = true, nfont = true, nwidth = true, nitemlen = true,
   nspellwarn = true, nspeedwalks = true, nspeeddelay = true, nheights = true, nleftheights = true,
   nclanslot = true, nloot = true, nautoloot = true, nautosplit = true, nsplit = true,
-  ngroupfollow = true,
+  ngroupfollow = true, nsigilli = true,
   nautostand = true, nautodisarm = true, nautofeed = true, nhungermacros = true, nitemkeywords = true,
   nforgetspell = true, nbatch = true, nbatchreload = true, nbatchverify = true,
   nidentbatch = true, nidentbatchreload = true, nspellaliases = true, nspellaliasesreload = true,
@@ -7335,6 +7358,7 @@ NebbieDash.HELP_TEXT = {
   { "ngroupcmd …", "Comando di gruppo (vedi USAGE)." },
   { "ngroupfollow [on|off|status|refresh]", "Segui il capo (Head of group) in portal/pool." },
   { "nloot", "Prende monete dal cadavere (corp / pile of bones)." },
+  { "nsigilli [on|off|status|set …]", "gt automatico su \"I sigilli cedono su ogni cumulo\"." },
   { "nsplit <n>", "Split manuale col gruppo." },
 
   { section = "Fame, sete e automatici" },
@@ -7563,6 +7587,10 @@ function NebbieDash.cmdReloadPreferences()
   NebbieDash.weaponSwapDelay = NebbieDash.prefs.weapon_swap_delay or NebbieDash.weaponSwapDelay
   NebbieDash.chatEnabled = NebbieDash.prefs.chat_window ~= false
   NebbieDash.groupFollow = NebbieDash.prefs.group_follow ~= false
+  NebbieDash.sigilliGt = NebbieDash.prefs.sigilli_gt ~= false
+  NebbieDash.sigilliGtText = tostring(
+    (NebbieDash.prefs.sigilli_gt_text and NebbieDash.prefs.sigilli_gt_text ~= ""
+      and NebbieDash.prefs.sigilli_gt_text) or "sigilli cedono!")
   NebbieDash.installTextHighlightTriggers()
   NebbieDash.installDigAutomineTriggers()
   if NebbieDash.chatEnabled then
@@ -7584,6 +7612,7 @@ function NebbieDash.cmdReloadPreferences()
     ", text_highlights=" .. ((NebbieDash.textHighlights ~= false) and "on" or "off") ..
     ", chat_window=" .. ((NebbieDash.chatEnabled ~= false) and "on" or "off") ..
     ", group_follow=" .. ((NebbieDash.groupFollow ~= false) and "on" or "off") ..
+    ", sigilli_gt=" .. ((NebbieDash.sigilliGt ~= false) and "on" or "off") ..
     ", ach_page_size=" .. tostring(NebbieDash.achPageSize()) ..
     ", font_size=" .. tostring(NebbieDash.fontSize or 15) .. ").\n")
 end
@@ -14214,6 +14243,116 @@ function NebbieDash.cmdGroupFollow(argStr)
   cecho("<orange>[NebbieDash] Uso: ngroupfollow [on|off|status|refresh]\n")
 end
 
+-- ---------------------------------------------------------------------------
+-- Sigilli → gt: quando compare "I sigilli cedono su ogni cumulo", manda
+-- `gt <testo>` al gruppo. Testo e on/off in prefs (nsigilli / sigilli_gt*).
+-- ---------------------------------------------------------------------------
+NebbieDash.SIGILLI_GT_PHRASE = "I sigilli cedono su ogni cumulo"
+NebbieDash.sigilliGt = true
+NebbieDash.sigilliGtText = "sigilli cedono!"
+
+function NebbieDash.sigilliGtEnabled()
+  return NebbieDash.sigilliGt ~= false
+end
+
+function NebbieDash.sigilliGtMessage()
+  local t = NebbieDash.sigilliGtText
+  if (not t or t == "") and NebbieDash.prefs then
+    t = NebbieDash.prefs.sigilli_gt_text
+  end
+  t = tostring(t or ""):match("^%s*(.-)%s*$") or ""
+  return t
+end
+
+function NebbieDash.isSigilliGtLine(text)
+  text = NebbieDash.stripColors(text or "")
+  text = text:match("^%s*(.-)%s*$") or ""
+  local phrase = NebbieDash.SIGILLI_GT_PHRASE or "I sigilli cedono su ogni cumulo"
+  return text:find(phrase, 1, true) ~= nil
+end
+
+function NebbieDash.sigilliGtCanFire()
+  if not NebbieDash.sigilliGtEnabled() then return false end
+  local msg = NebbieDash.sigilliGtMessage()
+  if msg == "" then return false end
+  local now = os.time()
+  if NebbieDash._sigilliGtAt and (now - NebbieDash._sigilliGtAt) < 3 then
+    return false
+  end
+  return true
+end
+
+function NebbieDash.sigilliGtSend()
+  if not NebbieDash.sigilliGtCanFire() then return false end
+  local msg = NebbieDash.sigilliGtMessage()
+  NebbieDash._sigilliGtAt = os.time()
+  send("gt " .. msg, false)
+  cecho("<green>[NebbieDash] Sigilli: inviato <yellow>gt " .. msg .. "\n")
+  return true
+end
+
+function NebbieDash.onSigilliGtLine()
+  local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
+  if not NebbieDash.isSigilliGtLine(text) then return end
+  NebbieDash.sigilliGtSend()
+end
+
+function NebbieDash.cmdSigilliGt(argStr)
+  argStr = (argStr or ""):match("^%s*(.-)%s*$") or ""
+  local mode, rest = argStr:match("^(%S+)%s*(.-)%s*$")
+  mode = (mode or ""):lower()
+  rest = rest or ""
+  if mode == "" or mode == "status" or mode == "info" then
+    cecho(string.format(
+      "<green>[NebbieDash] Sigilli gt: <white>%s<green> testo=<white>%s\n",
+      NebbieDash.sigilliGtEnabled() and "on" or "off",
+      NebbieDash.sigilliGtMessage()))
+    cecho("<grey>  Trigger: \"" .. (NebbieDash.SIGILLI_GT_PHRASE or "") ..
+      "\" → gt <testo>. Prefs sigilli_gt / sigilli_gt_text.\n")
+    return
+  end
+  if mode == "on" then
+    NebbieDash.sigilliGt = true
+    NebbieDash.prefs = NebbieDash.prefs or {}
+    NebbieDash.prefs.sigilli_gt = true
+    if type(NebbieDash.savePreferencesFile) == "function" then
+      pcall(NebbieDash.savePreferencesFile)
+    end
+    cecho("<green>[NebbieDash] Sigilli gt: on (testo: " .. NebbieDash.sigilliGtMessage() .. ").\n")
+    return
+  end
+  if mode == "off" then
+    NebbieDash.sigilliGt = false
+    NebbieDash.prefs = NebbieDash.prefs or {}
+    NebbieDash.prefs.sigilli_gt = false
+    if type(NebbieDash.savePreferencesFile) == "function" then
+      pcall(NebbieDash.savePreferencesFile)
+    end
+    cecho("<green>[NebbieDash] Sigilli gt: off.\n")
+    return
+  end
+  if mode == "set" or mode == "text" or mode == "testo" then
+    if rest == "" then
+      cecho("<orange>[NebbieDash] Uso: nsigilli set <testo da mandare con gt>\n")
+      return
+    end
+    -- Solo ASCII per messaggi in gioco (regola package).
+    if rest:match("[\128-\255]") then
+      cecho("<orange>[NebbieDash] Il testo gt deve essere solo ASCII (niente accenti).\n")
+      return
+    end
+    NebbieDash.sigilliGtText = rest
+    NebbieDash.prefs = NebbieDash.prefs or {}
+    NebbieDash.prefs.sigilli_gt_text = rest
+    if type(NebbieDash.savePreferencesFile) == "function" then
+      pcall(NebbieDash.savePreferencesFile)
+    end
+    cecho("<green>[NebbieDash] Sigilli gt testo: <white>" .. rest .. "\n")
+    return
+  end
+  cecho("<orange>[NebbieDash] Uso: nsigilli [on|off|status|set <testo>]\n")
+end
+
 function NebbieDash.cmdSplit(argStr)
   local amount = tonumber((argStr or ""):match("^%s*(%d+)%s*$"))
   if not amount then
@@ -15437,6 +15576,7 @@ function NebbieDash.teardownTriggers()
     NebbieDash._groupSoloTrig, NebbieDash._groupHeaderTrig,
     NebbieDash._groupLeaderTrig, NebbieDash._groupFollowSoloTrig,
     NebbieDash._groupFollowPortalTrig, NebbieDash._groupFollowPoolTrig,
+    NebbieDash._sigilliGtTrig,
     NebbieDash._combatEndTrig,
     NebbieDash._combatEndTrig2,
     NebbieDash._goldHaiDivisoTrig, NebbieDash._goldDaiMonetaTrig, NebbieDash._goldDaiMoneteTrig,
@@ -15578,6 +15718,9 @@ function NebbieDash.installTriggers()
     [[NebbieDash.onGroupFollowPortalLine()]])
   NebbieDash._groupFollowPoolTrig = tempTrigger("entra nella piscina",
     [[NebbieDash.onGroupFollowPoolLine()]])
+  -- Sigilli zona → gt al gruppo (testo prefs sigilli_gt_text).
+  NebbieDash._sigilliGtTrig = tempTrigger("I sigilli cedono su ogni cumulo",
+    [[NebbieDash.onSigilliGtLine()]])
   NebbieDash._combatEndTrig = tempTrigger("La tua parte di esperienza", [[NebbieDash.onCombatEndLine()]])
   NebbieDash._combatEndTrig2 = tempTrigger("La tua esperienza e' aumentata di", [[NebbieDash.onCombatEndLine()]])
   NebbieDash._fallTrig = tempTrigger("Inciampi e cadi per terra.", [[NebbieDash.onFallLine()]])
