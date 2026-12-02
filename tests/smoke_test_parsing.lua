@@ -3086,10 +3086,14 @@ do
       and type(NebbieDash.cmdSigilliGt) == "function")
   check("sigilli: match frase",
     NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo") == true)
+  check("sigilli: match con coda",
+    NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo.") == true)
   check("sigilli: match strip colori",
     NebbieDash.isSigilliGtLine("$c0015I sigilli cedono su ogni cumulo") == true)
-  check("sigilli: match spazi",
-    NebbieDash.isSigilliGtLine("  I sigilli cedono su ogni cumulo  ") == true)
+  check("sigilli: match spazi iniziali",
+    NebbieDash.isSigilliGtLine("  I sigilli cedono su ogni cumulo") == true)
+  check("sigilli: no match in mezzo",
+    NebbieDash.isSigilliGtLine("Guarda: I sigilli cedono su ogni cumulo") == false)
   check("sigilli: no match altra riga",
     NebbieDash.isSigilliGtLine("I sigilli restano intatti") == false)
   NebbieDash.sigilliGt = true
