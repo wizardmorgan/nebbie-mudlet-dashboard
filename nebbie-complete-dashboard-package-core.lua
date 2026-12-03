@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.50"
+local PKG_VER = "1.16.51"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -13882,7 +13882,11 @@ end
 
 function NebbieDash.cmdReinstallTriggers()
   NebbieDash.installTriggers()
-  cecho("<green>[NebbieDash] Trigger reinstallati (" .. (NebbieDash.version or "?") .. ").\n")
+  if type(NebbieDash.installSigilliAliases) == "function" then
+    NebbieDash.installSigilliAliases()
+  end
+  cecho("<green>[NebbieDash] Trigger (e alias nsigilli) reinstallati ("
+    .. (NebbieDash.version or "?") .. ").\n")
 end
 
 -- Mudlet non elimina i Key del package quando cambiano nome (es. 1.15.47 num/nav → 1.15.48).
@@ -14310,7 +14314,7 @@ function NebbieDash.cmdSigilliGt(argStr)
       "<green>[NebbieDash] Sigilli gt: <white>%s<green> testo=<white>%s\n",
       NebbieDash.sigilliGtEnabled() and "on" or "off",
       NebbieDash.sigilliGtMessage()))
-    cecho("<grey>  Trigger: \"" .. (NebbieDash.SIGILLI_GT_PHRASE or "") ..
+    cecho("<grey>  Trigger: riga che comincia con \"" .. (NebbieDash.SIGILLI_GT_PHRASE or "") ..
       "\" → gt <testo>. Prefs sigilli_gt / sigilli_gt_text.\n")
     return
   end
@@ -14354,6 +14358,30 @@ function NebbieDash.cmdSigilliGt(argStr)
     return
   end
   cecho("<orange>[NebbieDash] Uso: nsigilli [on|off|status|set <testo>]\n")
+end
+
+-- Alias runtime: dopo npackageupdate Mudlet a volte aggiorna lo script ma
+-- non crea i nuovi Alias XML → `nsigilli` finisce al MUD senza risposta.
+-- Rimuove gli alias package omonimi e li rimonta con tempAlias a ogni boot.
+function NebbieDash.teardownSigilliAliases()
+  for _, id in ipairs(NebbieDash._sigilliAliasIds or {}) do
+    if id then pcall(function() killAlias(id) end) end
+  end
+  NebbieDash._sigilliAliasIds = {}
+  if type(killAlias) == "function" then
+    pcall(function() killAlias("nebbie-dash-sigilli") end)
+    pcall(function() killAlias("nebbie-dash-sigilli-args") end)
+  end
+end
+
+function NebbieDash.installSigilliAliases()
+  NebbieDash.teardownSigilliAliases()
+  if type(tempAlias) ~= "function" then return end
+  NebbieDash._sigilliAliasIds = {}
+  local id1 = tempAlias([[^nsigilli%s*$]], [[NebbieDash.cmdSigilliGt("")]])
+  local id2 = tempAlias([[^nsigilli%s+(.+)$]], [[NebbieDash.cmdSigilliGt(matches[2])]])
+  if id1 then table.insert(NebbieDash._sigilliAliasIds, id1) end
+  if id2 then table.insert(NebbieDash._sigilliAliasIds, id2) end
 end
 
 function NebbieDash.cmdSplit(argStr)
@@ -15901,6 +15929,9 @@ function NebbieDash.boot(forceAnnounce)
   NebbieDash.loadBatchCommands()
   NebbieDash.loadBatchItems()
   NebbieDash.installTriggers()
+  if type(NebbieDash.installSigilliAliases) == "function" then
+    NebbieDash.installSigilliAliases()
+  end
   NebbieDash.purgeLegacyKeypadKeys(true)
   if NebbieDash._upgradeFromVer then
     NebbieDash.teardownGui()

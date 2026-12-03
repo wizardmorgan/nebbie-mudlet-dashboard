@@ -3083,7 +3083,8 @@ do
   check("sigilli: helpers",
     type(NebbieDash.isSigilliGtLine) == "function"
       and type(NebbieDash.sigilliGtSend) == "function"
-      and type(NebbieDash.cmdSigilliGt) == "function")
+      and type(NebbieDash.cmdSigilliGt) == "function"
+      and type(NebbieDash.installSigilliAliases) == "function")
   check("sigilli: match frase",
     NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo") == true)
   check("sigilli: match con coda",
