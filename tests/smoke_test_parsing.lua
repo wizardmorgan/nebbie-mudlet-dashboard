@@ -2825,6 +2825,35 @@ do
   NebbieDash._remoteUpdateAnnouncedVer = nil
 end
 
+-- Schedule: cache allineata non deve bloccare il fetch (scopri 1.16.54+).
+do
+  NebbieDash._remoteUpdateCheckPending = nil
+  NebbieDash._remoteUpdateCheckDone = nil
+  NebbieDash.uiState = NebbieDash.uiState or {}
+  NebbieDash.uiState.lastRemotePkgVer = "1.16.53"
+  NebbieDash.uiState.lastRemotePkgCheck = os.time()  -- cooldown "fresco"
+  NebbieDash.version = "1.16.53"
+  check("update: schedule se cache == locale",
+    NebbieDash.shouldScheduleRemotePackageCheck(false) == true)
+  NebbieDash._remoteUpdateCheckDone = true
+  check("update: una sola volta per sessione",
+    NebbieDash.shouldScheduleRemotePackageCheck(false) == false)
+  NebbieDash._remoteUpdateCheckDone = nil
+  NebbieDash._remoteUpdateAnnouncedVer = nil
+  local msgs = {}
+  local oldCecho = cecho
+  cecho = function(s) msgs[#msgs+1] = s end
+  NebbieDash.uiState.lastRemotePkgVer = "1.16.54"
+  NebbieDash.version = "1.16.53"
+  NebbieDash.uiState.lastRemotePkgCheck = os.time()
+  check("update: dietro cache → no fetch in cooldown",
+    NebbieDash.shouldScheduleRemotePackageCheck(false) == false)
+  check("update: dietro cache → reminder", #msgs == 1)
+  cecho = oldCecho
+  NebbieDash._remoteUpdateAnnouncedVer = nil
+  NebbieDash.version = "1.16.55"
+end
+
 -- Config sync: export/merge additivo locale (senza HTTP).
 do
   check("cfgsync: catalogo presente",

@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.54"
+local PKG_VER = "1.16.55"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -459,19 +459,19 @@ function NebbieDash.handleRemotePackageVersionResult(remoteVer, opts)
   local quietOk = (opts.quietOk ~= false) and not force
   NebbieDash._remoteUpdateCheckPending = nil
   NebbieDash.uiState = NebbieDash.uiState or {}
-  NebbieDash.uiState.lastRemotePkgCheck = os.time()
-  if remoteVer and remoteVer ~= "" then
-    NebbieDash.uiState.lastRemotePkgVer = remoteVer
-  end
-  if type(NebbieDash.saveUiStore) == "function" then
-    pcall(NebbieDash.saveUiStore)
-  end
   local localVer = NebbieDash.version or ""
   if not remoteVer or remoteVer == "" then
+    -- Fallimento rete: consenti un nuovo tentativo (es. al connect).
+    NebbieDash._remoteUpdateCheckDone = nil
     if force or not quietOk then
       cecho("<orange>[NebbieDash] Impossibile leggere la versione remota (rete/GitHub).\n")
     end
     return false
+  end
+  NebbieDash.uiState.lastRemotePkgCheck = os.time()
+  NebbieDash.uiState.lastRemotePkgVer = remoteVer
+  if type(NebbieDash.saveUiStore) == "function" then
+    pcall(NebbieDash.saveUiStore)
   end
   if NebbieDash.versionLessThan(localVer, remoteVer) then
     NebbieDash.announcePackageUpdateAvailable(remoteVer)
@@ -487,23 +487,31 @@ end
 function NebbieDash.shouldScheduleRemotePackageCheck(force)
   if force then return true end
   if NebbieDash._remoteUpdateCheckPending then return false end
+  if NebbieDash._remoteUpdateCheckDone then return false end
   NebbieDash.uiState = NebbieDash.uiState or {}
   local now = os.time()
   local last = tonumber(NebbieDash.uiState.lastRemotePkgCheck) or 0
   local known = NebbieDash.uiState.lastRemotePkgVer
   local localVer = NebbieDash.version or ""
   local cooldown = NebbieDash.REMOTE_PKG_CHECK_COOLDOWN or 21600
-  local dueNet = ((now - last) >= cooldown) and not NebbieDash._remoteUpdateCheckDone
-  -- Reminder da cache solo se NON stiamo per rifare il fetch (altrimenti
-  -- esce prima "v1.16.52" e subito dopo "v1.16.53").
-  if known and known ~= "" and NebbieDash.versionLessThan(localVer, known) then
+  local behindKnown = known and known ~= ""
+    and NebbieDash.versionLessThan(localVer, known)
+
+  if behindKnown then
+    -- Gia' sappiamo che sei indietro: un reminder da cache (dedupe), e fetch
+    -- solo fuori cooldown per scoprire versioni ancora piu' nuove.
+    local dueNet = (now - last) >= cooldown
     if not dueNet then
       NebbieDash.announcePackageUpdateAvailable(known)
+      return false
     end
+    return true
   end
-  if not dueNet then
-    return false
-  end
+
+  -- Cache assente o allineata alla tua versione: serve un fetch per scoprire
+  -- main piu' avanti (es. eri a 1.16.53, cache=1.16.53, uscito 1.16.54).
+  -- Una volta per caricamento package (_remoteUpdateCheckDone); niente cooldown
+  -- lungo che nasconde l'update fino a 6 ore.
   return true
 end
 
