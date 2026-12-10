@@ -2158,6 +2158,14 @@ local function chatOk(label, text, channel, speaker, message, target)
   check(label, ok)
 end
 chatOk("chat: say self", "Tu dici 'ciao a tutti'", "say", "Tu", "ciao a tutti")
+NebbieDash._pendingSelfGossip = true
+chatOk("chat: gossip self via pending", "Tu dici 'zona libera'", "gossip", "Tu", "zona libera")
+check("chat: gossip self consuma pending", NebbieDash._pendingSelfGossip ~= true)
+local gosEcho = NebbieDash.formatChatEcho({ channel = "gossip", speaker = "Tu", message = "x", self = true })
+check("chat: label gos", gosEcho and gosEcho:find("%[gos%]", 1) ~= nil)
+check("chat: isGossipCommand gos", NebbieDash.isGossipCommand("gos ciao") == true)
+check("chat: isGossipCommand gossip", NebbieDash.isGossipCommand("gossip ciao") == true)
+check("chat: isGossipCommand say no", NebbieDash.isGossipCommand("say ciao") == false)
 chatOk("chat: say other", "[Mirari] dice 'pronti'", "say", "Mirari", "pronti")
 chatOk("chat: gtell self", "Tu dici al gruppo 'tankate'", "gtell", "Tu", "tankate")
 chatOk("chat: gtell other", "[Sirio] dice al gruppo 'ok'", "gtell", "Sirio", "ok")
@@ -2798,6 +2806,24 @@ check("identui: container Panel (no collisioni legacy)",
 check("package version 1.16.48+",
   type(NebbieDash.version) == "string"
     and not NebbieDash.versionLessThan(NebbieDash.version, "1.16.48"))
+
+-- Update announce: niente doppio messaggio stessa sessione.
+do
+  local msgs = {}
+  local oldCecho = cecho
+  cecho = function(s) msgs[#msgs+1] = s end
+  NebbieDash._remoteUpdateAnnouncedVer = nil
+  local oldVer = NebbieDash.version
+  NebbieDash.version = "1.16.51"
+  NebbieDash.announcePackageUpdateAvailable("1.16.52")
+  NebbieDash.announcePackageUpdateAvailable("1.16.52")
+  check("update: dedupe stessa versione", #msgs == 1)
+  NebbieDash.announcePackageUpdateAvailable("1.16.53")
+  check("update: nuova versione annunciata", #msgs == 2)
+  cecho = oldCecho
+  NebbieDash.version = oldVer
+  NebbieDash._remoteUpdateAnnouncedVer = nil
+end
 
 -- Config sync: export/merge additivo locale (senza HTTP).
 do
