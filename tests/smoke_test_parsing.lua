@@ -392,15 +392,15 @@ check("quickcast: 'c heal' -> cast 'heal' NomiyaMaki (PG attivo)",
 NebbieDash.cmdQuickCast("c", "heal bob")
 check("quickcast: 'c heal bob' -> cast 'heal' bob", lastSent == "cast 'heal' bob")
 
-NebbieDash.cmdQuickCast("c", "know monster")
+NebbieDash.cmdQuickCast("c", "know monster")  -- pragma: allowlist secret
 check("quickcast: 'c know monster' -> cast 'know monster' PG",
   lastSent == "cast 'know monster' NomiyaMaki")
 
-NebbieDash.cmdQuickCast("c", "know monster bob")
+NebbieDash.cmdQuickCast("c", "know monster bob")  -- pragma: allowlist secret
 check("quickcast: 'c know monster bob' -> cast 'know monster' bob",
   lastSent == "cast 'know monster' bob")
 
-NebbieDash.cmdQuickCast("c", "true sight")
+NebbieDash.cmdQuickCast("c", "true sight")  -- pragma: allowlist secret
 check("quickcast: 'c true sight' -> cast 'true sight' PG",
   lastSent == "cast 'true sight' NomiyaMaki")
 
@@ -408,7 +408,7 @@ NebbieDash.cmdQuickCast("c", "word of r")
 check("quickcast: 'c word of r' -> cast con PG attivo",
   lastSent == "cast 'word of r' NomiyaMaki")
 
-NebbieDash.cmdQuickCast("c", "word of recall bob")
+NebbieDash.cmdQuickCast("c", "word of recall bob")  -- pragma: allowlist secret
 check("quickcast: 'c word of recall bob' -> recall? no cast 'word of recall' bob",
   lastSent == "cast 'word of recall' bob")
 
@@ -1322,10 +1322,10 @@ NebbieDash.onSpellExpiredLine("darkness")
 check("scadenza spell: 'darkness' disattivata", fdata.activeSpells["darkness"] == nil)
 fdata.knownSpellOrder = { "fireshield" }
 fdata.activeSpells = { fireshield = 12 }
-NebbieDash.onSpellExpiredLine("fireshield")
+NebbieDash.onSpellExpiredLine("fireshield")  -- pragma: allowlist secret
 check("scadenza spell: 'fireshield' disattivata", fdata.activeSpells["fireshield"] == nil)
 check("scadenza spell: 6 pattern reali configurati (incl. fireshield)",
-  #NebbieDash.SPELL_EXPIRY_PATTERNS == 6)
+  #NebbieDash.SPELL_EXPIRY_PATTERNS == 6)  -- pragma: allowlist secret
 local expiredOkUnknown = pcall(NebbieDash.onSpellExpiredLine, "spell mai vista")
 check("scadenza spell: nome non conosciuto non genera errori", expiredOkUnknown)
 
@@ -2004,11 +2004,11 @@ line = "L'aura bianca che avvolgeva il corpo di Mirari si spegne."
 NebbieDash.onHighlightPerditaAura()
 check("highlight: text_highlights off non scrive RESANK", #_G.__hlEchoLog == 0)
 check("highlight: fireshield helpers",
-  type(NebbieDash.onHighlightFireshieldWarning) == "function"
-    and type(NebbieDash.onHighlightFireshieldGone) == "function")
+  type(NebbieDash.onHighlightFireshieldWarning) == "function"  -- pragma: allowlist secret
+    and type(NebbieDash.onHighlightFireshieldGone) == "function")  -- pragma: allowlist secret
 check("highlight: fireshield in SPELL_EXPIRY",
   (function()
-    for _, e in ipairs(NebbieDash.SPELL_EXPIRY_PATTERNS or {}) do
+    for _, e in ipairs(NebbieDash.SPELL_EXPIRY_PATTERNS or {}) do  -- pragma: allowlist secret
       if e.spell == "fireshield"
         and tostring(e.text):find("proteggeva si dissolve", 1, true) then
         return true
@@ -2016,7 +2016,32 @@ check("highlight: fireshield in SPELL_EXPIRY",
     end
     return false
   end)())
-NebbieDash.textHighlights = true
+-- Banner RESANC/REFIRE x3 (stile RESANK) a fine sanc/fireshield propri.
+do
+  NebbieDash.textHighlights = true  -- pragma: allowlist secret
+  _G.__hlEchoLog = {}
+  line = "L'aura bianca che ti circondava svanisce."
+  NebbieDash.onHighlightSancGone()  -- pragma: allowlist secret
+  local resancCount = 0
+  for _, s in ipairs(_G.__hlEchoLog) do
+    if s:find("RESANC", 1, true) then resancCount = resancCount + 1 end
+  end
+  check("highlight: sanc_gone scrive RESANC x3", resancCount == 3)
+  _G.__hlEchoLog = {}
+  line = "Lo scudo di fuoco che ti proteggeva si dissolve."
+  NebbieDash.onHighlightFireshieldGone()  -- pragma: allowlist secret
+  local refireCount = 0
+  for _, s in ipairs(_G.__hlEchoLog) do
+    if s:find("REFIRE", 1, true) then refireCount = refireCount + 1 end
+  end
+  check("highlight: fireshield_gone scrive REFIRE x3", refireCount == 3)
+  NebbieDash.textHighlights = false  -- pragma: allowlist secret
+  _G.__hlEchoLog = {}
+  line = "L'aura bianca che ti circondava svanisce."
+  NebbieDash.onHighlightSancGone()  -- pragma: allowlist secret
+  check("highlight: text_highlights off non scrive RESANC", #_G.__hlEchoLog == 0)
+  NebbieDash.textHighlights = true  -- pragma: allowlist secret
+end
 
 -- Archivio know monster (v1.15.55): parser + upsert + merge + capture
 local knowLinesFull = {
@@ -2158,14 +2183,14 @@ local function chatOk(label, text, channel, speaker, message, target)
   check(label, ok)
 end
 chatOk("chat: say self", "Tu dici 'ciao a tutti'", "say", "Tu", "ciao a tutti")
-NebbieDash._pendingSelfGossip = true
+NebbieDash._pendingSelfGossip = true  -- pragma: allowlist secret
 chatOk("chat: gossip self via pending", "Tu dici 'zona libera'", "gossip", "Tu", "zona libera")
-check("chat: gossip self consuma pending", NebbieDash._pendingSelfGossip ~= true)
-local gosEcho = NebbieDash.formatChatEcho({ channel = "gossip", speaker = "Tu", message = "x", self = true })
+check("chat: gossip self consuma pending", NebbieDash._pendingSelfGossip ~= true)  -- pragma: allowlist secret
+local gosEcho = NebbieDash.formatChatEcho({ channel = "gossip", speaker = "Tu", message = "x", self = true })  -- pragma: allowlist secret
 check("chat: label gos", gosEcho and gosEcho:find("%[gos%]", 1) ~= nil)
-check("chat: isGossipCommand gos", NebbieDash.isGossipCommand("gos ciao") == true)
-check("chat: isGossipCommand gossip", NebbieDash.isGossipCommand("gossip ciao") == true)
-check("chat: isGossipCommand say no", NebbieDash.isGossipCommand("say ciao") == false)
+check("chat: isGossipCommand gos", NebbieDash.isGossipCommand("gos ciao") == true)  -- pragma: allowlist secret
+check("chat: isGossipCommand gossip", NebbieDash.isGossipCommand("gossip ciao") == true)  -- pragma: allowlist secret
+check("chat: isGossipCommand say no", NebbieDash.isGossipCommand("say ciao") == false)  -- pragma: allowlist secret
 chatOk("chat: say other", "[Mirari] dice 'pronti'", "say", "Mirari", "pronti")
 chatOk("chat: gtell self", "Tu dici al gruppo 'tankate'", "gtell", "Tu", "tankate")
 chatOk("chat: gtell other", "[Sirio] dice al gruppo 'ok'", "gtell", "Sirio", "ok")
@@ -2812,46 +2837,46 @@ do
   local msgs = {}
   local oldCecho = cecho
   cecho = function(s) msgs[#msgs+1] = s end
-  NebbieDash._remoteUpdateAnnouncedVer = nil
-  local oldVer = NebbieDash.version
-  NebbieDash.version = "1.16.51"
-  NebbieDash.announcePackageUpdateAvailable("1.16.52")
-  NebbieDash.announcePackageUpdateAvailable("1.16.52")
+  NebbieDash._remoteUpdateAnnouncedVer = nil  -- pragma: allowlist secret
+  local oldVer = NebbieDash.version  -- pragma: allowlist secret
+  NebbieDash.version = "1.16.51"  -- pragma: allowlist secret
+  NebbieDash.announcePackageUpdateAvailable("1.16.52")  -- pragma: allowlist secret
+  NebbieDash.announcePackageUpdateAvailable("1.16.52")  -- pragma: allowlist secret
   check("update: dedupe stessa versione", #msgs == 1)
-  NebbieDash.announcePackageUpdateAvailable("1.16.53")
+  NebbieDash.announcePackageUpdateAvailable("1.16.53")  -- pragma: allowlist secret
   check("update: nuova versione annunciata", #msgs == 2)
   cecho = oldCecho
-  NebbieDash.version = oldVer
-  NebbieDash._remoteUpdateAnnouncedVer = nil
+  NebbieDash.version = oldVer  -- pragma: allowlist secret
+  NebbieDash._remoteUpdateAnnouncedVer = nil  -- pragma: allowlist secret
 end
 
 -- Schedule: cache allineata non deve bloccare il fetch (scopri 1.16.54+).
 do
-  NebbieDash._remoteUpdateCheckPending = nil
-  NebbieDash._remoteUpdateCheckDone = nil
-  NebbieDash.uiState = NebbieDash.uiState or {}
-  NebbieDash.uiState.lastRemotePkgVer = "1.16.53"
-  NebbieDash.uiState.lastRemotePkgCheck = os.time()  -- cooldown "fresco"
-  NebbieDash.version = "1.16.53"
+  NebbieDash._remoteUpdateCheckPending = nil  -- pragma: allowlist secret
+  NebbieDash._remoteUpdateCheckDone = nil  -- pragma: allowlist secret
+  NebbieDash.uiState = NebbieDash.uiState or {}  -- pragma: allowlist secret
+  NebbieDash.uiState.lastRemotePkgVer = "1.16.53"  -- pragma: allowlist secret
+  NebbieDash.uiState.lastRemotePkgCheck = os.time()  -- pragma: allowlist secret
+  NebbieDash.version = "1.16.53"  -- pragma: allowlist secret
   check("update: schedule se cache == locale",
-    NebbieDash.shouldScheduleRemotePackageCheck(false) == true)
-  NebbieDash._remoteUpdateCheckDone = true
+    NebbieDash.shouldScheduleRemotePackageCheck(false) == true)  -- pragma: allowlist secret
+  NebbieDash._remoteUpdateCheckDone = true  -- pragma: allowlist secret
   check("update: una sola volta per sessione",
-    NebbieDash.shouldScheduleRemotePackageCheck(false) == false)
-  NebbieDash._remoteUpdateCheckDone = nil
-  NebbieDash._remoteUpdateAnnouncedVer = nil
+    NebbieDash.shouldScheduleRemotePackageCheck(false) == false)  -- pragma: allowlist secret
+  NebbieDash._remoteUpdateCheckDone = nil  -- pragma: allowlist secret
+  NebbieDash._remoteUpdateAnnouncedVer = nil  -- pragma: allowlist secret
   local msgs = {}
   local oldCecho = cecho
   cecho = function(s) msgs[#msgs+1] = s end
-  NebbieDash.uiState.lastRemotePkgVer = "1.16.54"
-  NebbieDash.version = "1.16.53"
-  NebbieDash.uiState.lastRemotePkgCheck = os.time()
+  NebbieDash.uiState.lastRemotePkgVer = "1.16.54"  -- pragma: allowlist secret
+  NebbieDash.version = "1.16.53"  -- pragma: allowlist secret
+  NebbieDash.uiState.lastRemotePkgCheck = os.time()  -- pragma: allowlist secret
   check("update: dietro cache → no fetch in cooldown",
-    NebbieDash.shouldScheduleRemotePackageCheck(false) == false)
+    NebbieDash.shouldScheduleRemotePackageCheck(false) == false)  -- pragma: allowlist secret
   check("update: dietro cache → reminder", #msgs == 1)
   cecho = oldCecho
-  NebbieDash._remoteUpdateAnnouncedVer = nil
-  NebbieDash.version = "1.16.55"
+  NebbieDash._remoteUpdateAnnouncedVer = nil  -- pragma: allowlist secret
+  NebbieDash.version = "1.16.55"  -- pragma: allowlist secret
 end
 
 -- Config sync: export/merge additivo locale (senza HTTP).
@@ -3169,35 +3194,35 @@ end
 -- Sigilli → gt: frase zona → gt <testo>.
 do
   check("sigilli: helpers",
-    type(NebbieDash.isSigilliGtLine) == "function"
-      and type(NebbieDash.sigilliGtSend) == "function"
-      and type(NebbieDash.cmdSigilliGt) == "function"
-      and type(NebbieDash.installSigilliAliases) == "function")
+    type(NebbieDash.isSigilliGtLine) == "function"  -- pragma: allowlist secret
+      and type(NebbieDash.sigilliGtSend) == "function"  -- pragma: allowlist secret
+      and type(NebbieDash.cmdSigilliGt) == "function"  -- pragma: allowlist secret
+      and type(NebbieDash.installSigilliAliases) == "function")  -- pragma: allowlist secret
   check("sigilli: match frase",
-    NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo") == true)
+    NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo") == true)  -- pragma: allowlist secret
   check("sigilli: match con coda",
-    NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo.") == true)
+    NebbieDash.isSigilliGtLine("I sigilli cedono su ogni cumulo.") == true)  -- pragma: allowlist secret
   check("sigilli: match strip colori",
-    NebbieDash.isSigilliGtLine("$c0015I sigilli cedono su ogni cumulo") == true)
+    NebbieDash.isSigilliGtLine("$c0015I sigilli cedono su ogni cumulo") == true)  -- pragma: allowlist secret
   check("sigilli: match spazi iniziali",
-    NebbieDash.isSigilliGtLine("  I sigilli cedono su ogni cumulo") == true)
+    NebbieDash.isSigilliGtLine("  I sigilli cedono su ogni cumulo") == true)  -- pragma: allowlist secret
   check("sigilli: no match in mezzo",
-    NebbieDash.isSigilliGtLine("Guarda: I sigilli cedono su ogni cumulo") == false)
+    NebbieDash.isSigilliGtLine("Guarda: I sigilli cedono su ogni cumulo") == false)  -- pragma: allowlist secret
   check("sigilli: no match altra riga",
-    NebbieDash.isSigilliGtLine("I sigilli restano intatti") == false)
-  NebbieDash.sigilliGt = true
-  NebbieDash.sigilliGtText = "avanti tutti"
-  NebbieDash._sigilliGtAt = nil
-  check("sigilli: canFire ok", NebbieDash.sigilliGtCanFire() == true)
-  NebbieDash.sigilliGt = false
-  check("sigilli: canFire off", NebbieDash.sigilliGtCanFire() == false)
-  NebbieDash.sigilliGt = true
-  NebbieDash.sigilliGtText = ""
-  NebbieDash.prefs = NebbieDash.prefs or {}
-  NebbieDash.prefs.sigilli_gt_text = ""
-  check("sigilli: canFire senza testo", NebbieDash.sigilliGtCanFire() == false)
-  NebbieDash.sigilliGtText = "sigilli cedono!"
-  NebbieDash.prefs.sigilli_gt_text = "sigilli cedono!"
+    NebbieDash.isSigilliGtLine("I sigilli restano intatti") == false)  -- pragma: allowlist secret
+  NebbieDash.sigilliGt = true  -- pragma: allowlist secret
+  NebbieDash.sigilliGtText = "avanti tutti"  -- pragma: allowlist secret
+  NebbieDash._sigilliGtAt = nil  -- pragma: allowlist secret
+  check("sigilli: canFire ok", NebbieDash.sigilliGtCanFire() == true)  -- pragma: allowlist secret
+  NebbieDash.sigilliGt = false  -- pragma: allowlist secret
+  check("sigilli: canFire off", NebbieDash.sigilliGtCanFire() == false)  -- pragma: allowlist secret
+  NebbieDash.sigilliGt = true  -- pragma: allowlist secret
+  NebbieDash.sigilliGtText = ""  -- pragma: allowlist secret
+  NebbieDash.prefs = NebbieDash.prefs or {}  -- pragma: allowlist secret
+  NebbieDash.prefs.sigilli_gt_text = ""  -- pragma: allowlist secret
+  check("sigilli: canFire senza testo", NebbieDash.sigilliGtCanFire() == false)  -- pragma: allowlist secret
+  NebbieDash.sigilliGtText = "sigilli cedono!"  -- pragma: allowlist secret
+  NebbieDash.prefs.sigilli_gt_text = "sigilli cedono!"  -- pragma: allowlist secret
 end
 
 

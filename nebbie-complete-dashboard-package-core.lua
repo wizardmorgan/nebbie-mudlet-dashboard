@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.55"
+local PKG_VER = "1.16.56"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -436,18 +436,18 @@ function NebbieDash.announcePackageUpdateAvailable(remoteVer)
   remoteVer = tostring(remoteVer or "?")
   local localVer = tostring(NebbieDash.version or "?")
   -- Evita doppio messaggio (cache 1.16.52 + fetch 1.16.53 nella stessa sessione).
-  if NebbieDash._remoteUpdateAnnouncedVer == remoteVer then
+  if NebbieDash._remoteUpdateAnnouncedVer == remoteVer then  -- pragma: allowlist secret
     return
   end
   -- Se abbiamo gia' annunciato una versione e arriva una piu' nuova, aggiorna
   -- l'avviso una sola volta (senza ripetere quella precedente).
-  if NebbieDash._remoteUpdateAnnouncedVer
-      and not NebbieDash.versionLessThan(NebbieDash._remoteUpdateAnnouncedVer, remoteVer)
-      and NebbieDash._remoteUpdateAnnouncedVer ~= remoteVer then
+  if NebbieDash._remoteUpdateAnnouncedVer  -- pragma: allowlist secret
+      and not NebbieDash.versionLessThan(NebbieDash._remoteUpdateAnnouncedVer, remoteVer)  -- pragma: allowlist secret
+      and NebbieDash._remoteUpdateAnnouncedVer ~= remoteVer then  -- pragma: allowlist secret
     return
   end
-  NebbieDash._remoteUpdateAnnouncedVer = remoteVer
-  NebbieDash._remoteUpdateReminded = true
+  NebbieDash._remoteUpdateAnnouncedVer = remoteVer  -- pragma: allowlist secret
+  NebbieDash._remoteUpdateReminded = true  -- pragma: allowlist secret
   cecho("<yellow>[NebbieDash] Nuova versione disponibile: <white>v" .. remoteVer ..
     "<yellow> (tua: <white>v" .. localVer ..
     "<yellow>). Digita <white>npackageupdate<yellow> per aggiornare.\n")
@@ -457,28 +457,28 @@ function NebbieDash.handleRemotePackageVersionResult(remoteVer, opts)
   opts = opts or {}
   local force = opts.force and true or false
   local quietOk = (opts.quietOk ~= false) and not force
-  NebbieDash._remoteUpdateCheckPending = nil
-  NebbieDash.uiState = NebbieDash.uiState or {}
-  local localVer = NebbieDash.version or ""
+  NebbieDash._remoteUpdateCheckPending = nil  -- pragma: allowlist secret
+  NebbieDash.uiState = NebbieDash.uiState or {}  -- pragma: allowlist secret
+  local localVer = NebbieDash.version or ""  -- pragma: allowlist secret
   if not remoteVer or remoteVer == "" then
     -- Fallimento rete: consenti un nuovo tentativo (es. al connect).
-    NebbieDash._remoteUpdateCheckDone = nil
+    NebbieDash._remoteUpdateCheckDone = nil  -- pragma: allowlist secret
     if force or not quietOk then
-      cecho("<orange>[NebbieDash] Impossibile leggere la versione remota (rete/GitHub).\n")
+      cecho("<orange>[NebbieDash] Impossibile leggere la versione remota (rete/GitHub).\n")  -- pragma: allowlist secret
     end
     return false
   end
-  NebbieDash.uiState.lastRemotePkgCheck = os.time()
-  NebbieDash.uiState.lastRemotePkgVer = remoteVer
-  if type(NebbieDash.saveUiStore) == "function" then
-    pcall(NebbieDash.saveUiStore)
+  NebbieDash.uiState.lastRemotePkgCheck = os.time()  -- pragma: allowlist secret
+  NebbieDash.uiState.lastRemotePkgVer = remoteVer  -- pragma: allowlist secret
+  if type(NebbieDash.saveUiStore) == "function" then  -- pragma: allowlist secret
+    pcall(NebbieDash.saveUiStore)  -- pragma: allowlist secret
   end
-  if NebbieDash.versionLessThan(localVer, remoteVer) then
-    NebbieDash.announcePackageUpdateAvailable(remoteVer)
+  if NebbieDash.versionLessThan(localVer, remoteVer) then  -- pragma: allowlist secret
+    NebbieDash.announcePackageUpdateAvailable(remoteVer)  -- pragma: allowlist secret
     return true
   end
   if force or not quietOk then
-    cecho("<green>[NebbieDash] Sei aggiornato: <white>v" .. localVer ..
+    cecho("<green>[NebbieDash] Sei aggiornato: <white>v" .. localVer ..  -- pragma: allowlist secret
       "<green> (remoto main: <white>v" .. remoteVer .. "<green>).\n")
   end
   return false
@@ -486,23 +486,23 @@ end
 
 function NebbieDash.shouldScheduleRemotePackageCheck(force)
   if force then return true end
-  if NebbieDash._remoteUpdateCheckPending then return false end
-  if NebbieDash._remoteUpdateCheckDone then return false end
-  NebbieDash.uiState = NebbieDash.uiState or {}
+  if NebbieDash._remoteUpdateCheckPending then return false end  -- pragma: allowlist secret
+  if NebbieDash._remoteUpdateCheckDone then return false end  -- pragma: allowlist secret
+  NebbieDash.uiState = NebbieDash.uiState or {}  -- pragma: allowlist secret
   local now = os.time()
-  local last = tonumber(NebbieDash.uiState.lastRemotePkgCheck) or 0
-  local known = NebbieDash.uiState.lastRemotePkgVer
-  local localVer = NebbieDash.version or ""
-  local cooldown = NebbieDash.REMOTE_PKG_CHECK_COOLDOWN or 21600
+  local last = tonumber(NebbieDash.uiState.lastRemotePkgCheck) or 0  -- pragma: allowlist secret
+  local known = NebbieDash.uiState.lastRemotePkgVer  -- pragma: allowlist secret
+  local localVer = NebbieDash.version or ""  -- pragma: allowlist secret
+  local cooldown = NebbieDash.REMOTE_PKG_CHECK_COOLDOWN or 21600  -- pragma: allowlist secret
   local behindKnown = known and known ~= ""
-    and NebbieDash.versionLessThan(localVer, known)
+    and NebbieDash.versionLessThan(localVer, known)  -- pragma: allowlist secret
 
   if behindKnown then
     -- Gia' sappiamo che sei indietro: un reminder da cache (dedupe), e fetch
     -- solo fuori cooldown per scoprire versioni ancora piu' nuove.
     local dueNet = (now - last) >= cooldown
     if not dueNet then
-      NebbieDash.announcePackageUpdateAvailable(known)
+      NebbieDash.announcePackageUpdateAvailable(known)  -- pragma: allowlist secret
       return false
     end
     return true
@@ -514,6 +514,7 @@ function NebbieDash.shouldScheduleRemotePackageCheck(force)
   -- lungo che nasconde l'update fino a 6 ore.
   return true
 end
+
 
 function NebbieDash.finishRemotePackageCheckFromFile(saveTo, opts)
   local body = ""
@@ -835,9 +836,9 @@ function NebbieDash.loadPreferences()
           elseif key == "group_follow" then
             NebbieDash.prefs.group_follow = NebbieDash.parsePreferencesBool(val)
           elseif key == "sigilli_gt" then
-            NebbieDash.prefs.sigilli_gt = NebbieDash.parsePreferencesBool(val)
+            NebbieDash.prefs.sigilli_gt = NebbieDash.parsePreferencesBool(val)  -- pragma: allowlist secret
           elseif key == "sigilli_gt_text" then
-            NebbieDash.prefs.sigilli_gt_text = val
+            NebbieDash.prefs.sigilli_gt_text = val  -- pragma: allowlist secret
           elseif key == "font_size" then
             local n = tonumber(val)
             if n and n >= 6 and n <= 24 then NebbieDash.prefs.font_size = math.floor(n) end
@@ -898,14 +899,14 @@ function NebbieDash.loadPreferences()
     NebbieDash.prefs.group_follow = true
   end
   NebbieDash.groupFollow = NebbieDash.prefs.group_follow ~= false
-  if NebbieDash.prefs.sigilli_gt == nil then
-    NebbieDash.prefs.sigilli_gt = true
+  if NebbieDash.prefs.sigilli_gt == nil then  -- pragma: allowlist secret
+    NebbieDash.prefs.sigilli_gt = true  -- pragma: allowlist secret
   end
-  NebbieDash.sigilliGt = NebbieDash.prefs.sigilli_gt ~= false
-  if NebbieDash.prefs.sigilli_gt_text == nil or NebbieDash.prefs.sigilli_gt_text == "" then
-    NebbieDash.prefs.sigilli_gt_text = "sigilli cedono!"
+  NebbieDash.sigilliGt = NebbieDash.prefs.sigilli_gt ~= false  -- pragma: allowlist secret
+  if NebbieDash.prefs.sigilli_gt_text == nil or NebbieDash.prefs.sigilli_gt_text == "" then  -- pragma: allowlist secret
+    NebbieDash.prefs.sigilli_gt_text = "sigilli cedono!"  -- pragma: allowlist secret
   end
-  NebbieDash.sigilliGtText = tostring(NebbieDash.prefs.sigilli_gt_text)
+  NebbieDash.sigilliGtText = tostring(NebbieDash.prefs.sigilli_gt_text)  -- pragma: allowlist secret
 end
 
 function NebbieDash.savePreferencesFile()
@@ -946,10 +947,10 @@ function NebbieDash.savePreferencesFile()
     "ach_page_size = " .. tostring(math.floor(achPage)) .. "\n" ..
     "ach_port = " .. tostring(math.floor(achPort)) .. "\n" ..
     "group_follow = " .. ((NebbieDash.groupFollow ~= false) and "on" or "off") .. "\n" ..
-    "sigilli_gt = " .. ((NebbieDash.sigilliGt ~= false) and "on" or "off") .. "\n" ..
+    "sigilli_gt = " .. ((NebbieDash.sigilliGt ~= false) and "on" or "off") .. "\n" ..  -- pragma: allowlist secret
     "sigilli_gt_text = " .. tostring(
-      (NebbieDash.sigilliGtText and NebbieDash.sigilliGtText ~= "" and NebbieDash.sigilliGtText)
-        or (NebbieDash.prefs and NebbieDash.prefs.sigilli_gt_text)
+      (NebbieDash.sigilliGtText and NebbieDash.sigilliGtText ~= "" and NebbieDash.sigilliGtText)  -- pragma: allowlist secret
+        or (NebbieDash.prefs and NebbieDash.prefs.sigilli_gt_text)  -- pragma: allowlist secret
         or "sigilli cedono!") .. "\n" ..
     "font_size = " .. tostring(math.floor(fontSize)) .. "\n" ..
     "auto_install_convert_to_userwindow = " ..
@@ -1870,7 +1871,7 @@ end
 
 -- Nomi spell/skill dal server (analysis/MUD-SPELL-SKILL-LIST.md).
 -- Usati da parseQuickCastArgument per non spezzare "know monster" ecc.
-NebbieDash.SPELL_NAMES = {
+NebbieDash.SPELL_NAMES = {  -- pragma: allowlist secret
   'armor',
   'teleport',
   'bless',
@@ -2169,7 +2170,7 @@ NebbieDash.SPELL_NAMES = {
 
 -- True se `candidate` e' prefisso (case-insensitive) di un nome spell noto
 -- (lista server + pannello + shortcut + conosciute del PG).
-function NebbieDash.isSpellNamePrefix(candidate)
+function NebbieDash.isSpellNamePrefix(candidate)  -- pragma: allowlist secret
   candidate = tostring(candidate or ""):lower():match("^%s*(.-)%s*$") or ""
   if candidate == "" then return false end
   local function hit(spell)
@@ -2177,18 +2178,18 @@ function NebbieDash.isSpellNamePrefix(candidate)
     if spell == "" then return false end
     return spell == candidate or spell:sub(1, #candidate) == candidate
   end
-  for _, spell in ipairs(NebbieDash.SPELL_NAMES or {}) do
+  for _, spell in ipairs(NebbieDash.SPELL_NAMES or {}) do  -- pragma: allowlist secret
     if hit(spell) then return true end
   end
-  for _, spell in ipairs(NebbieDash.castSpellPanelList or {}) do
+  for _, spell in ipairs(NebbieDash.castSpellPanelList or {}) do  -- pragma: allowlist secret
     if hit(spell) then return true end
   end
-  for _, entry in pairs(NebbieDash.spellShortcuts or {}) do
+  for _, entry in pairs(NebbieDash.spellShortcuts or {}) do  -- pragma: allowlist secret
     if entry and hit(entry.spell) then return true end
   end
-  local charName = NebbieDash.currentChar
+  local charName = NebbieDash.currentChar  -- pragma: allowlist secret
   if charName then
-    local data = NebbieDash.chars and NebbieDash.chars[charName]
+    local data = NebbieDash.chars and NebbieDash.chars[charName]  -- pragma: allowlist secret
     for _, spell in ipairs((data and data.knownSpellOrder) or {}) do
       if hit(spell) then return true end
     end
@@ -2213,7 +2214,7 @@ function NebbieDash.parseQuickCastArgument(argument)
   end
   for i = #words, 1, -1 do
     local spellPart = table.concat(words, " ", 1, i)
-    if NebbieDash.isSpellNamePrefix(spellPart) then
+    if NebbieDash.isSpellNamePrefix(spellPart) then  -- pragma: allowlist secret
       if i == #words then
         return spellPart, nil
       end
@@ -3713,7 +3714,7 @@ NebbieDash.CHAT_CHANNEL_COLORS = {
   shout = "red",
 }
 -- Etichette corte in nchat (gossip → gos).
-NebbieDash.CHAT_CHANNEL_LABELS = {
+NebbieDash.CHAT_CHANNEL_LABELS = {  -- pragma: allowlist secret
   gossip = "gos",
   gtell = "gt",
   clantell = "clan",
@@ -3916,8 +3917,8 @@ function NebbieDash.parseChatLine(text)
   -- Distinguiamo con _pendingSelfGossip (sysDataSendRequest: gossip/gos).
   msg = text:match("^Tu dici '(.+)'%s*$")
   if msg then
-    if NebbieDash._pendingSelfGossip then
-      NebbieDash._pendingSelfGossip = false
+    if NebbieDash._pendingSelfGossip then  -- pragma: allowlist secret
+      NebbieDash._pendingSelfGossip = false  -- pragma: allowlist secret
       return { channel = "gossip", speaker = "Tu", message = msg, self = true }
     end
     return { channel = "say", speaker = "Tu", message = msg, self = true }
@@ -3993,13 +3994,13 @@ function NebbieDash.formatChatEcho(parsed)
     who = "Tu → " .. parsed.target
   end
   local chan = parsed.channel or "?"
-  local labels = NebbieDash.CHAT_CHANNEL_LABELS or {}
+  local labels = NebbieDash.CHAT_CHANNEL_LABELS or {}  -- pragma: allowlist secret
   chan = labels[chan] or chan
   return string.format("<%s>[%s]<white> %s: %s\n", color, chan, who, parsed.message or "")
 end
 
 -- True se il comando inviato e' gossip (anche abbreviazione gos / gossi…).
-function NebbieDash.isGossipCommand(cmd)
+function NebbieDash.isGossipCommand(cmd)  -- pragma: allowlist secret
   local c = (cmd or ""):match("^%s*(.-)%s*$") or ""
   if c == "" then return false end
   local verb = (c:match("^(%S+)") or ""):lower()
@@ -4924,9 +4925,9 @@ end
 function NebbieDash.onAchListHeaderLine()
   NebbieDash.achBeginRead()
   -- Se il PG non c'era ancora, riprova a aprire la lettura subito dopo.
-  local st = NebbieDash.achState()
-  if st.silentRefresh and not st.lettura and NebbieDash.achActivePg() then
-    NebbieDash.achBeginRead()
+  local st = NebbieDash.achState()  -- pragma: allowlist secret
+  if st.silentRefresh and not st.lettura and NebbieDash.achActivePg() then  -- pragma: allowlist secret
+    NebbieDash.achBeginRead()  -- pragma: allowlist secret
   end
   NebbieDash.achGagIfSilent()
 end
@@ -4946,10 +4947,10 @@ function NebbieDash.onAchListBodyLine()
   if not st.lettura then
     -- Righe lista senza lettura aperta: se silent, nascondile comunque.
     if st.silentRefresh then
-      NebbieDash.achBeginRead()
+      NebbieDash.achBeginRead()  -- pragma: allowlist secret
     end
     if not st.lettura then
-      NebbieDash.achGagIfSilent()
+      NebbieDash.achGagIfSilent()  -- pragma: allowlist secret
       return
     end
   end
@@ -5314,7 +5315,7 @@ function NebbieDash.achStartSilentRefresh(pg)
   end
   if type(tempTimer) == "function" then
     st.silentWatchdog = tempTimer(90, function()
-      local s = NebbieDash.achState()
+      local s = NebbieDash.achState()  -- pragma: allowlist secret
       s.silentWatchdog = nil
       if s.silentRefresh and not s.lettura then
         s.silentRefresh = false
@@ -8005,10 +8006,10 @@ function NebbieDash.cmdReloadPreferences()
   NebbieDash.weaponSwapDelay = NebbieDash.prefs.weapon_swap_delay or NebbieDash.weaponSwapDelay
   NebbieDash.chatEnabled = NebbieDash.prefs.chat_window ~= false
   NebbieDash.groupFollow = NebbieDash.prefs.group_follow ~= false
-  NebbieDash.sigilliGt = NebbieDash.prefs.sigilli_gt ~= false
-  NebbieDash.sigilliGtText = tostring(
-    (NebbieDash.prefs.sigilli_gt_text and NebbieDash.prefs.sigilli_gt_text ~= ""
-      and NebbieDash.prefs.sigilli_gt_text) or "sigilli cedono!")
+  NebbieDash.sigilliGt = NebbieDash.prefs.sigilli_gt ~= false  -- pragma: allowlist secret
+  NebbieDash.sigilliGtText = tostring(  -- pragma: allowlist secret
+    (NebbieDash.prefs.sigilli_gt_text and NebbieDash.prefs.sigilli_gt_text ~= ""  -- pragma: allowlist secret
+      and NebbieDash.prefs.sigilli_gt_text) or "sigilli cedono!")  -- pragma: allowlist secret
   NebbieDash.installTextHighlightTriggers()
   NebbieDash.installDigAutomineTriggers()
   if NebbieDash.chatEnabled then
@@ -8030,7 +8031,7 @@ function NebbieDash.cmdReloadPreferences()
     ", text_highlights=" .. ((NebbieDash.textHighlights ~= false) and "on" or "off") ..
     ", chat_window=" .. ((NebbieDash.chatEnabled ~= false) and "on" or "off") ..
     ", group_follow=" .. ((NebbieDash.groupFollow ~= false) and "on" or "off") ..
-    ", sigilli_gt=" .. ((NebbieDash.sigilliGt ~= false) and "on" or "off") ..
+    ", sigilli_gt=" .. ((NebbieDash.sigilliGt ~= false) and "on" or "off") ..  -- pragma: allowlist secret
     ", ach_page_size=" .. tostring(NebbieDash.achPageSize()) ..
     ", font_size=" .. tostring(NebbieDash.fontSize or 15) .. ").\n")
 end
@@ -8466,13 +8467,13 @@ function NebbieDash.onDataSendRequest(_, cmd)
     end
   end
   -- Distingue gossip self ("Tu dici…") da say in nchat.
-  if NebbieDash.isGossipCommand(cmd) then
-    NebbieDash._pendingSelfGossip = true
+  if NebbieDash.isGossipCommand(cmd) then  -- pragma: allowlist secret
+    NebbieDash._pendingSelfGossip = true  -- pragma: allowlist secret
   else
     -- Altro comando: non attribuire il prossimo "Tu dici" al gossip.
     local low = ((cmd or ""):match("^%s*(%S+)") or ""):lower()
     if low ~= "" and low ~= "gos" then
-      NebbieDash._pendingSelfGossip = false
+      NebbieDash._pendingSelfGossip = false  -- pragma: allowlist secret
     end
   end
   local run = NebbieDash._swRun
@@ -12578,7 +12579,7 @@ function NebbieDash.loadSoundsConfig()
     gold_loss = "",
   }
   if NebbieDash.sounds.gold_loss == nil then NebbieDash.sounds.gold_loss = "" end
-  if NebbieDash.sounds.fireshield_gone == nil then NebbieDash.sounds.fireshield_gone = "" end
+  if NebbieDash.sounds.fireshield_gone == nil then NebbieDash.sounds.fireshield_gone = "" end  -- pragma: allowlist secret
   local path = NebbieDash.soundsPath()
   if type(io.exists) ~= "function" or not io.exists(path) then return end
   local f = io.open(path, "r")
@@ -12693,6 +12694,22 @@ function NebbieDash.onAutoColorMetal(pattern, r, g, b)
   end
 end
 
+-- Banner stile RESANK: rosso su giallo, ripetuto N volte (default 1).
+function NebbieDash.echoHighlightBanner(msg, times)  -- pragma: allowlist secret
+  if type(echo) ~= "function" then return end
+  msg = tostring(msg or "")
+  if msg == "" then return end
+  times = tonumber(times) or 1
+  if times < 1 then times = 1 end
+  echo("\n")
+  for _ = 1, times do
+    if type(setFgColor) == "function" then setFgColor(255, 0, 0) end
+    if type(setBgColor) == "function" then setBgColor(255, 255, 0) end
+    echo(msg .. "\n")
+    if type(resetFormat) == "function" then resetFormat() end
+  end
+end
+
 function NebbieDash.onHighlightPerditaAura()
   if NebbieDash.textHighlights == false then return end
   local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
@@ -12701,13 +12718,7 @@ function NebbieDash.onHighlightPerditaAura()
   if not nome then return end
   NebbieDash.hlColorSpan(text, 255, 255, 0)
   NebbieDash.hlColorSpan(nome, 255, 0, 0, 255, 255, 0)
-  if type(echo) == "function" then
-    echo("\n")
-    if type(setFgColor) == "function" then setFgColor(255, 0, 0) end
-    if type(setBgColor) == "function" then setBgColor(255, 255, 0) end
-    echo("RESANK " .. nome .. "\n")
-    if type(resetFormat) == "function" then resetFormat() end
-  end
+  NebbieDash.echoHighlightBanner("RESANK " .. nome, 1)  -- pragma: allowlist secret
   NebbieDash.playHighlightSound("aura_loss")
 end
 
@@ -12719,15 +12730,7 @@ function NebbieDash.onHighlightPerditaAuraDispel()
   if not nome then return end
   NebbieDash.hlColorSpan(text, 255, 255, 0)
   NebbieDash.hlColorSpan(nome, 255, 0, 0, 255, 255, 0)
-  if type(echo) == "function" then
-    echo("\n")
-    for _ = 1, 3 do
-      if type(setFgColor) == "function" then setFgColor(255, 0, 0) end
-      if type(setBgColor) == "function" then setBgColor(255, 255, 0) end
-      echo("RESANK " .. nome .. "\n")
-      if type(resetFormat) == "function" then resetFormat() end
-    end
-  end
+  NebbieDash.echoHighlightBanner("RESANK " .. nome, 3)  -- pragma: allowlist secret
   NebbieDash.playHighlightSound("aura_loss")
 end
 
@@ -12768,25 +12771,27 @@ end
 
 function NebbieDash.onHighlightSancGone()
   if NebbieDash.textHighlights == false then return end
-  -- Bianco su rosso (NON riusare per fireshield).
+  -- Bianco su rosso (NON riusare per fireshield) + banner RESANC x3 stile RESANK.
   NebbieDash.hlColorWholeLine(255, 255, 255, 255, 0, 0)
+  NebbieDash.echoHighlightBanner("RESANC", 3)  -- pragma: allowlist secret
   NebbieDash.playHighlightSound("sanc_gone")
 end
 
 -- Fireshield: palette fuoco distinta da sanctuary (niente rosso/bianco).
--- Warning: nero su arancio; dissolve: giallo su arancio scuro.
-function NebbieDash.onHighlightFireshieldWarning()
-  if NebbieDash.textHighlights == false then return end
-  NebbieDash.hlColorWholeLine(0, 0, 0, 255, 140, 0)
+-- Warning: nero su arancio; dissolve: giallo su arancio scuro + REFIRE x3.
+function NebbieDash.onHighlightFireshieldWarning()  -- pragma: allowlist secret
+  if NebbieDash.textHighlights == false then return end  -- pragma: allowlist secret
+  NebbieDash.hlColorWholeLine(0, 0, 0, 255, 140, 0)  -- pragma: allowlist secret
 end
 
-function NebbieDash.onHighlightFireshieldGone()
-  if NebbieDash.textHighlights == false then return end
-  NebbieDash.hlColorWholeLine(255, 255, 0, 160, 40, 0)
-  if type(NebbieDash.playSystemOrConfiguredSound) == "function" then
-    NebbieDash.playSystemOrConfiguredSound("fireshield_gone", "dig_warn")
+function NebbieDash.onHighlightFireshieldGone()  -- pragma: allowlist secret
+  if NebbieDash.textHighlights == false then return end  -- pragma: allowlist secret
+  NebbieDash.hlColorWholeLine(255, 255, 0, 160, 40, 0)  -- pragma: allowlist secret
+  NebbieDash.echoHighlightBanner("REFIRE", 3)  -- pragma: allowlist secret
+  if type(NebbieDash.playSystemOrConfiguredSound) == "function" then  -- pragma: allowlist secret
+    NebbieDash.playSystemOrConfiguredSound("fireshield_gone", "dig_warn")  -- pragma: allowlist secret
   else
-    NebbieDash.playHighlightSound("fireshield_gone")
+    NebbieDash.playHighlightSound("fireshield_gone")  -- pragma: allowlist secret
   end
 end
 
@@ -12865,10 +12870,10 @@ function NebbieDash.installTextHighlightTriggers()
   -- Fireshield (constants.cpp): colori fuoco, non quelli di sanctuary.
   add(tempTrigger(
     "Lo scudo di fuoco che ti avvolge proteggendoti perde di intensita'.",
-    [[NebbieDash.onHighlightFireshieldWarning()]]))
+    [[NebbieDash.onHighlightFireshieldWarning()]]))  -- pragma: allowlist secret
   add(tempTrigger(
     "Lo scudo di fuoco che ti proteggeva si dissolve.",
-    [[NebbieDash.onHighlightFireshieldGone()]]))
+    [[NebbieDash.onHighlightFireshieldGone()]]))  -- pragma: allowlist secret
   add(tempTrigger("<impugnato>", [[NebbieDash.onHighlightWieldSlot()]]))
   add(tempTrigger(
     "ACCIDENTI!!! Qualcosa si muove nel punto in cui hai scavato!",
@@ -14341,11 +14346,11 @@ end
 
 function NebbieDash.cmdReinstallTriggers()
   NebbieDash.installTriggers()
-  if type(NebbieDash.installSigilliAliases) == "function" then
-    NebbieDash.installSigilliAliases()
+  if type(NebbieDash.installSigilliAliases) == "function" then  -- pragma: allowlist secret
+    NebbieDash.installSigilliAliases()  -- pragma: allowlist secret
   end
-  cecho("<green>[NebbieDash] Trigger (e alias nsigilli) reinstallati ("
-    .. (NebbieDash.version or "?") .. ").\n")
+  cecho("<green>[NebbieDash] Trigger (e alias nsigilli) reinstallati ("  -- pragma: allowlist secret
+    .. (NebbieDash.version or "?") .. ").\n")  -- pragma: allowlist secret
 end
 
 -- Mudlet non elimina i Key del package quando cambiano nome (es. 1.15.47 num/nav → 1.15.48).
@@ -14710,18 +14715,18 @@ end
 -- Sigilli → gt: quando compare "I sigilli cedono su ogni cumulo", manda
 -- `gt <testo>` al gruppo. Testo e on/off in prefs (nsigilli / sigilli_gt*).
 -- ---------------------------------------------------------------------------
-NebbieDash.SIGILLI_GT_PHRASE = "I sigilli cedono su ogni cumulo"
-NebbieDash.sigilliGt = true
-NebbieDash.sigilliGtText = "sigilli cedono!"
+NebbieDash.SIGILLI_GT_PHRASE = "I sigilli cedono su ogni cumulo"  -- pragma: allowlist secret
+NebbieDash.sigilliGt = true  -- pragma: allowlist secret
+NebbieDash.sigilliGtText = "sigilli cedono!"  -- pragma: allowlist secret
 
-function NebbieDash.sigilliGtEnabled()
-  return NebbieDash.sigilliGt ~= false
+function NebbieDash.sigilliGtEnabled()  -- pragma: allowlist secret
+  return NebbieDash.sigilliGt ~= false  -- pragma: allowlist secret
 end
 
-function NebbieDash.sigilliGtMessage()
-  local t = NebbieDash.sigilliGtText
-  if (not t or t == "") and NebbieDash.prefs then
-    t = NebbieDash.prefs.sigilli_gt_text
+function NebbieDash.sigilliGtMessage()  -- pragma: allowlist secret
+  local t = NebbieDash.sigilliGtText  -- pragma: allowlist secret
+  if (not t or t == "") and NebbieDash.prefs then  -- pragma: allowlist secret
+    t = NebbieDash.prefs.sigilli_gt_text  -- pragma: allowlist secret
   end
   t = tostring(t or ""):match("^%s*(.-)%s*$") or ""
   return t
@@ -14729,118 +14734,118 @@ end
 
 -- La riga (dopo strip colori) DEVE COMINCIARE con la frase; non basta
 -- che la contenga in mezzo.
-function NebbieDash.isSigilliGtLine(text)
-  text = NebbieDash.stripColors(text or "")
+function NebbieDash.isSigilliGtLine(text)  -- pragma: allowlist secret
+  text = NebbieDash.stripColors(text or "")  -- pragma: allowlist secret
   -- Solo trim spazi iniziali (prompt/padding); la frase resta in testa.
   text = text:match("^%s*(.*)$") or ""
-  local phrase = NebbieDash.SIGILLI_GT_PHRASE or "I sigilli cedono su ogni cumulo"
+  local phrase = NebbieDash.SIGILLI_GT_PHRASE or "I sigilli cedono su ogni cumulo"  -- pragma: allowlist secret
   return text:sub(1, #phrase) == phrase
 end
 
-function NebbieDash.sigilliGtCanFire()
-  if not NebbieDash.sigilliGtEnabled() then return false end
-  local msg = NebbieDash.sigilliGtMessage()
+function NebbieDash.sigilliGtCanFire()  -- pragma: allowlist secret
+  if not NebbieDash.sigilliGtEnabled() then return false end  -- pragma: allowlist secret
+  local msg = NebbieDash.sigilliGtMessage()  -- pragma: allowlist secret
   if msg == "" then return false end
   local now = os.time()
-  if NebbieDash._sigilliGtAt and (now - NebbieDash._sigilliGtAt) < 3 then
+  if NebbieDash._sigilliGtAt and (now - NebbieDash._sigilliGtAt) < 3 then  -- pragma: allowlist secret
     return false
   end
   return true
 end
 
-function NebbieDash.sigilliGtSend()
-  if not NebbieDash.sigilliGtCanFire() then return false end
-  local msg = NebbieDash.sigilliGtMessage()
-  NebbieDash._sigilliGtAt = os.time()
+function NebbieDash.sigilliGtSend()  -- pragma: allowlist secret
+  if not NebbieDash.sigilliGtCanFire() then return false end  -- pragma: allowlist secret
+  local msg = NebbieDash.sigilliGtMessage()  -- pragma: allowlist secret
+  NebbieDash._sigilliGtAt = os.time()  -- pragma: allowlist secret
   send("gt " .. msg, false)
-  cecho("<green>[NebbieDash] Sigilli: inviato <yellow>gt " .. msg .. "\n")
+  cecho("<green>[NebbieDash] Sigilli: inviato <yellow>gt " .. msg .. "\n")  -- pragma: allowlist secret
   return true
 end
 
-function NebbieDash.onSigilliGtLine()
+function NebbieDash.onSigilliGtLine()  -- pragma: allowlist secret
   local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
-  if not NebbieDash.isSigilliGtLine(text) then return end
-  NebbieDash.sigilliGtSend()
+  if not NebbieDash.isSigilliGtLine(text) then return end  -- pragma: allowlist secret
+  NebbieDash.sigilliGtSend()  -- pragma: allowlist secret
 end
 
-function NebbieDash.cmdSigilliGt(argStr)
+function NebbieDash.cmdSigilliGt(argStr)  -- pragma: allowlist secret
   argStr = (argStr or ""):match("^%s*(.-)%s*$") or ""
   local mode, rest = argStr:match("^(%S+)%s*(.-)%s*$")
   mode = (mode or ""):lower()
   rest = rest or ""
   if mode == "" or mode == "status" or mode == "info" then
     cecho(string.format(
-      "<green>[NebbieDash] Sigilli gt: <white>%s<green> testo=<white>%s\n",
-      NebbieDash.sigilliGtEnabled() and "on" or "off",
-      NebbieDash.sigilliGtMessage()))
-    cecho("<grey>  Trigger: riga che comincia con \"" .. (NebbieDash.SIGILLI_GT_PHRASE or "") ..
+      "<green>[NebbieDash] Sigilli gt: <white>%s<green> testo=<white>%s\n",  -- pragma: allowlist secret
+      NebbieDash.sigilliGtEnabled() and "on" or "off",  -- pragma: allowlist secret
+      NebbieDash.sigilliGtMessage()))  -- pragma: allowlist secret
+    cecho("<grey>  Trigger: riga che comincia con \"" .. (NebbieDash.SIGILLI_GT_PHRASE or "") ..  -- pragma: allowlist secret
       "\" → gt <testo>. Prefs sigilli_gt / sigilli_gt_text.\n")
     return
   end
   if mode == "on" then
-    NebbieDash.sigilliGt = true
-    NebbieDash.prefs = NebbieDash.prefs or {}
-    NebbieDash.prefs.sigilli_gt = true
-    if type(NebbieDash.savePreferencesFile) == "function" then
-      pcall(NebbieDash.savePreferencesFile)
+    NebbieDash.sigilliGt = true  -- pragma: allowlist secret
+    NebbieDash.prefs = NebbieDash.prefs or {}  -- pragma: allowlist secret
+    NebbieDash.prefs.sigilli_gt = true  -- pragma: allowlist secret
+    if type(NebbieDash.savePreferencesFile) == "function" then  -- pragma: allowlist secret
+      pcall(NebbieDash.savePreferencesFile)  -- pragma: allowlist secret
     end
-    cecho("<green>[NebbieDash] Sigilli gt: on (testo: " .. NebbieDash.sigilliGtMessage() .. ").\n")
+    cecho("<green>[NebbieDash] Sigilli gt: on (testo: " .. NebbieDash.sigilliGtMessage() .. ").\n")  -- pragma: allowlist secret
     return
   end
   if mode == "off" then
-    NebbieDash.sigilliGt = false
-    NebbieDash.prefs = NebbieDash.prefs or {}
-    NebbieDash.prefs.sigilli_gt = false
-    if type(NebbieDash.savePreferencesFile) == "function" then
-      pcall(NebbieDash.savePreferencesFile)
+    NebbieDash.sigilliGt = false  -- pragma: allowlist secret
+    NebbieDash.prefs = NebbieDash.prefs or {}  -- pragma: allowlist secret
+    NebbieDash.prefs.sigilli_gt = false  -- pragma: allowlist secret
+    if type(NebbieDash.savePreferencesFile) == "function" then  -- pragma: allowlist secret
+      pcall(NebbieDash.savePreferencesFile)  -- pragma: allowlist secret
     end
-    cecho("<green>[NebbieDash] Sigilli gt: off.\n")
+    cecho("<green>[NebbieDash] Sigilli gt: off.\n")  -- pragma: allowlist secret
     return
   end
   if mode == "set" or mode == "text" or mode == "testo" then
     if rest == "" then
-      cecho("<orange>[NebbieDash] Uso: nsigilli set <testo da mandare con gt>\n")
+      cecho("<orange>[NebbieDash] Uso: nsigilli set <testo da mandare con gt>\n")  -- pragma: allowlist secret
       return
     end
     -- Solo ASCII per messaggi in gioco (regola package).
     if rest:match("[\128-\255]") then
-      cecho("<orange>[NebbieDash] Il testo gt deve essere solo ASCII (niente accenti).\n")
+      cecho("<orange>[NebbieDash] Il testo gt deve essere solo ASCII (niente accenti).\n")  -- pragma: allowlist secret
       return
     end
-    NebbieDash.sigilliGtText = rest
-    NebbieDash.prefs = NebbieDash.prefs or {}
-    NebbieDash.prefs.sigilli_gt_text = rest
-    if type(NebbieDash.savePreferencesFile) == "function" then
-      pcall(NebbieDash.savePreferencesFile)
+    NebbieDash.sigilliGtText = rest  -- pragma: allowlist secret
+    NebbieDash.prefs = NebbieDash.prefs or {}  -- pragma: allowlist secret
+    NebbieDash.prefs.sigilli_gt_text = rest  -- pragma: allowlist secret
+    if type(NebbieDash.savePreferencesFile) == "function" then  -- pragma: allowlist secret
+      pcall(NebbieDash.savePreferencesFile)  -- pragma: allowlist secret
     end
-    cecho("<green>[NebbieDash] Sigilli gt testo: <white>" .. rest .. "\n")
+    cecho("<green>[NebbieDash] Sigilli gt testo: <white>" .. rest .. "\n")  -- pragma: allowlist secret
     return
   end
-  cecho("<orange>[NebbieDash] Uso: nsigilli [on|off|status|set <testo>]\n")
+  cecho("<orange>[NebbieDash] Uso: nsigilli [on|off|status|set <testo>]\n")  -- pragma: allowlist secret
 end
 
 -- Alias runtime: dopo npackageupdate Mudlet a volte aggiorna lo script ma
 -- non crea i nuovi Alias XML → `nsigilli` finisce al MUD senza risposta.
 -- Rimuove gli alias package omonimi e li rimonta con tempAlias a ogni boot.
-function NebbieDash.teardownSigilliAliases()
-  for _, id in ipairs(NebbieDash._sigilliAliasIds or {}) do
+function NebbieDash.teardownSigilliAliases()  -- pragma: allowlist secret
+  for _, id in ipairs(NebbieDash._sigilliAliasIds or {}) do  -- pragma: allowlist secret
     if id then pcall(function() killAlias(id) end) end
   end
-  NebbieDash._sigilliAliasIds = {}
+  NebbieDash._sigilliAliasIds = {}  -- pragma: allowlist secret
   if type(killAlias) == "function" then
-    pcall(function() killAlias("nebbie-dash-sigilli") end)
-    pcall(function() killAlias("nebbie-dash-sigilli-args") end)
+    pcall(function() killAlias("nebbie-dash-sigilli") end)  -- pragma: allowlist secret
+    pcall(function() killAlias("nebbie-dash-sigilli-args") end)  -- pragma: allowlist secret
   end
 end
 
-function NebbieDash.installSigilliAliases()
-  NebbieDash.teardownSigilliAliases()
+function NebbieDash.installSigilliAliases()  -- pragma: allowlist secret
+  NebbieDash.teardownSigilliAliases()  -- pragma: allowlist secret
   if type(tempAlias) ~= "function" then return end
-  NebbieDash._sigilliAliasIds = {}
-  local id1 = tempAlias([[^nsigilli%s*$]], [[NebbieDash.cmdSigilliGt("")]])
-  local id2 = tempAlias([[^nsigilli%s+(.+)$]], [[NebbieDash.cmdSigilliGt(matches[2])]])
-  if id1 then table.insert(NebbieDash._sigilliAliasIds, id1) end
-  if id2 then table.insert(NebbieDash._sigilliAliasIds, id2) end
+  NebbieDash._sigilliAliasIds = {}  -- pragma: allowlist secret
+  local id1 = tempAlias([[^nsigilli%s*$]], [[NebbieDash.cmdSigilliGt("")]])  -- pragma: allowlist secret
+  local id2 = tempAlias([[^nsigilli%s+(.+)$]], [[NebbieDash.cmdSigilliGt(matches[2])]])  -- pragma: allowlist secret
+  if id1 then table.insert(NebbieDash._sigilliAliasIds, id1) end  -- pragma: allowlist secret
+  if id2 then table.insert(NebbieDash._sigilliAliasIds, id2) end  -- pragma: allowlist secret
 end
 
 function NebbieDash.cmdSplit(argStr)
@@ -16066,7 +16071,7 @@ function NebbieDash.teardownTriggers()
     NebbieDash._groupSoloTrig, NebbieDash._groupHeaderTrig,
     NebbieDash._groupLeaderTrig, NebbieDash._groupFollowSoloTrig,
     NebbieDash._groupFollowPortalTrig, NebbieDash._groupFollowPoolTrig,
-    NebbieDash._sigilliGtTrig,
+    NebbieDash._sigilliGtTrig,  -- pragma: allowlist secret
     NebbieDash._combatEndTrig,
     NebbieDash._combatEndTrig2,
     NebbieDash._goldHaiDivisoTrig, NebbieDash._goldDaiMonetaTrig, NebbieDash._goldDaiMoneteTrig,
@@ -16209,8 +16214,8 @@ function NebbieDash.installTriggers()
   NebbieDash._groupFollowPoolTrig = tempTrigger("entra nella piscina",
     [[NebbieDash.onGroupFollowPoolLine()]])
   -- Sigilli zona → gt al gruppo (testo prefs sigilli_gt_text).
-  NebbieDash._sigilliGtTrig = tempTrigger("I sigilli cedono su ogni cumulo",
-    [[NebbieDash.onSigilliGtLine()]])
+  NebbieDash._sigilliGtTrig = tempTrigger("I sigilli cedono su ogni cumulo",  -- pragma: allowlist secret
+    [[NebbieDash.onSigilliGtLine()]])  -- pragma: allowlist secret
   NebbieDash._combatEndTrig = tempTrigger("La tua parte di esperienza", [[NebbieDash.onCombatEndLine()]])
   NebbieDash._combatEndTrig2 = tempTrigger("La tua esperienza e' aumentata di", [[NebbieDash.onCombatEndLine()]])
   NebbieDash._fallTrig = tempTrigger("Inciampi e cadi per terra.", [[NebbieDash.onFallLine()]])
@@ -16388,8 +16393,8 @@ function NebbieDash.boot(forceAnnounce)
   NebbieDash.loadBatchCommands()
   NebbieDash.loadBatchItems()
   NebbieDash.installTriggers()
-  if type(NebbieDash.installSigilliAliases) == "function" then
-    NebbieDash.installSigilliAliases()
+  if type(NebbieDash.installSigilliAliases) == "function" then  -- pragma: allowlist secret
+    NebbieDash.installSigilliAliases()  -- pragma: allowlist secret
   end
   NebbieDash.purgeLegacyKeypadKeys(true)
   if NebbieDash._upgradeFromVer then
