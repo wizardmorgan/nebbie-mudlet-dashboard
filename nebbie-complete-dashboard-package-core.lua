@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.58"
+local PKG_VER = "1.16.59"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -1816,13 +1816,13 @@ function NebbieDash.loadSpellCastConfig()
     for rawLine in f:lines() do
       local line2 = rawLine:match("^%s*(.-)%s*$")
       if line2 ~= "" and line2:sub(1, 1) ~= "#" then
-        local key, body, isRaw = NebbieDash.parseSpellShortcutLine(line2)
+        local key, body, isRaw = NebbieDash.parseSpellShortcutLine(line2)  -- pragma: allowlist secret
         if key and body and key ~= "" and body ~= "" then
           local lk = key:lower()
           if NebbieDash.SHORTCUT_RESERVED[lk] then
             cecho("<orange>[NebbieDash] Shortcut ignorato (riservato): " .. key .. "\n")
           else
-            NebbieDash.spellShortcuts[lk] = {
+            NebbieDash.spellShortcuts[lk] = {  -- pragma: allowlist secret
               key = key,
               spell = body,
               raw = isRaw and true or false,
@@ -2341,7 +2341,7 @@ function NebbieDash.teardownSpellShortcutTriggers()
   NebbieDash.teardownSpellShortcutAliases()
 end
 
-function NebbieDash.installSpellShortcutTriggers()
+function NebbieDash.installSpellShortcutTriggers()  -- pragma: allowlist secret
   NebbieDash.installSpellShortcutAliases()
 end
 
@@ -2372,13 +2372,13 @@ function NebbieDash.cmdListSpellAliases()
   if name then
     local p = NebbieDash.getCastPrefixForCharacter(name)
     cecho("<grey>nclass per " .. name .. ": <yellow>" .. p ..
-      "<grey> (" .. NebbieDash.CAST_PREFIX[p] .. ") — solo shortcut spell, non i grezzi !\n")
+      "<grey> (" .. NebbieDash.CAST_PREFIX[p] .. ") — solo shortcut spell, non i grezzi !\n")  -- pragma: allowlist secret
   end
 end
 
 function NebbieDash.cmdReloadSpellAliases()
   NebbieDash.loadSpellCastConfig()
-  NebbieDash.installSpellShortcutTriggers()
+  NebbieDash.installSpellShortcutTriggers()  -- pragma: allowlist secret
   NebbieDash.refreshDashboard()
   local c = 0
   for _ in pairs(NebbieDash.spellShortcuts or {}) do c = c + 1 end  -- pragma: allowlist secret
@@ -11306,6 +11306,10 @@ NebbieDash.CFG_SYNC_FILES = {
       if type(NebbieDash.loadSpellCastConfig) == "function" then
         NebbieDash.loadSpellCastConfig()
       end
+      -- Dopo il pull le chiavi in memoria non bastano: rimontare i tempAlias.
+      if type(NebbieDash.installSpellShortcutTriggers) == "function" then
+        NebbieDash.installSpellShortcutTriggers()  -- pragma: allowlist secret
+      end
     end,
   },
   {
@@ -11314,6 +11318,9 @@ NebbieDash.CFG_SYNC_FILES = {
     reload = function()
       if type(NebbieDash.loadSpellCastConfig) == "function" then
         NebbieDash.loadSpellCastConfig()
+      end
+      if type(NebbieDash.installSpellShortcutTriggers) == "function" then
+        NebbieDash.installSpellShortcutTriggers()  -- pragma: allowlist secret
       end
     end,
   },
@@ -11420,11 +11427,14 @@ function NebbieDash.cfgSyncExportEntries(spec)
     for _, raw in ipairs(lines) do
       local line2 = raw:match("^%s*(.-)%s*$") or ""
       if line2 ~= "" and line2:sub(1, 1) ~= "#" then
-        local key, val = NebbieDash.parseSpellShortcutLine(line2)
+        -- parseSpellShortcutLine toglie il '!' dal body: va rimesso in export
+        -- altrimenti i grezzi (via = !pray …) partono come spell cast.
+        local key, val, isRaw = NebbieDash.parseSpellShortcutLine(line2)
         if key and val and key ~= "" then
           local lk = key:lower()
           if not entries[lk] then
-            entries[lk] = key .. " = " .. val
+            local rhs = isRaw and ("!" .. val) or val  -- pragma: allowlist secret
+            entries[lk] = key .. " = " .. rhs
           end
         end
       end
@@ -16381,7 +16391,7 @@ function NebbieDash.installTriggers()
     NebbieDash._eventHandlersRegistered = true
     NebbieDash._anonHandlersSeeded = true
   end
-  NebbieDash.installSpellShortcutTriggers()
+  NebbieDash.installSpellShortcutTriggers()  -- pragma: allowlist secret
 end
 
 -- Ridisegna il pannello quando la finestra principale (o i bordi) cambiano
