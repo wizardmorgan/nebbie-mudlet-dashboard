@@ -426,7 +426,7 @@ NebbieDash.cmdSpellShortcut("he", "bob")  -- pragma: allowlist secret
 check("shortcut: he bob -> cast 'heal' bob", lastSent == "cast 'heal' bob")
 NebbieDash.cmdSpellShortcut("he")  -- pragma: allowlist secret
 check("shortcut: he senza bersaglio -> PG attivo", lastSent == "cast 'heal' NomiyaMaki")
-NebbieDash.spellShortcuts = {
+NebbieDash.spellShortcuts = {  -- pragma: allowlist secret
   min = { key = "min", spell = "minor heal" },  -- pragma: allowlist secret
 }  -- pragma: allowlist secret
 NebbieDash.cmdSpellShortcut("min", "bob")  -- pragma: allowlist secret
@@ -443,6 +443,24 @@ do
   check("shortcut: pattern exact PCRE", exact == "^min$")
   check("shortcut: pattern args usa \\\\s PCRE (non %s Lua)",
     withArgs == "^min\\s+(.+)$")
+end
+-- Shortcut grezzo (!comando): niente cast/apici.
+do
+  local k, body, isRaw = NebbieDash.parseSpellShortcutLine("via = !pray darkstar aiuto")  -- pragma: allowlist secret
+  check("shortcut: parse ! grezzo key", k == "via")
+  check("shortcut: parse ! grezzo body", body == "pray darkstar aiuto")
+  check("shortcut: parse ! grezzo raw", isRaw == true)
+  local k2, body2, isRaw2 = NebbieDash.parseSpellShortcutLine("min = minor heal")  -- pragma: allowlist secret
+  check("shortcut: parse spell non raw", isRaw2 == false and body2 == "minor heal")
+  NebbieDash.spellShortcuts = {
+    via = { key = "via", spell = "pray darkstar aiuto", raw = true },  -- pragma: allowlist secret
+  }  -- pragma: allowlist secret
+  NebbieDash.cmdSpellShortcut("via")  -- pragma: allowlist secret
+  check("shortcut: via grezzo senza args", lastSent == "pray darkstar aiuto")
+  NebbieDash.cmdSpellShortcut("via", "x")  -- pragma: allowlist secret
+  check("shortcut: via grezzo con args", lastSent == "pray darkstar aiuto x")
+  NebbieDash.cmdQuickCast("c", "via")  -- pragma: allowlist secret
+  check("quickcast: c via grezzo ignora cast", lastSent == "pray darkstar aiuto")
 end
 NebbieDash.spellShortcuts = {}  -- pragma: allowlist secret
 

@@ -1012,7 +1012,7 @@ shortcut globali (non per `c`/`r`/`m` digitati a mano, che fissano il prefisso d
 
 Riferimento nomi spell/skill lato server: `MUD-SPELL-SKILL-LIST.md`.
 
-## Shortcut spell (`nebbie-spell-shortcuts.txt`)
+## Shortcut spell (`nebbie-spell-shortcuts.txt`) <!-- pragma: allowlist secret -->
 
 File in `profiles/ndashboard/` (creato al primo avvio). Sostituiscono
 `c <spell> [bersaglio]`:
@@ -1030,10 +1030,22 @@ Esempi (con `nclass c` e PG attivo NomiyaMaki):
 | `min bob` | `cast 'minor heal' bob` |
 | `c min bob` | uguale (lo shortcut si espande anche dopo `c`/`r`/`m`) |
 
+Comando grezzo (skill / pray / ecc., senza cast): prefisso `!` sul valore:
+
+```
+via = !pray darkstar aiuto
+```
+
+| Digitato | Comando al MUD |
+|---|---|
+| `via` | `pray darkstar aiuto` |
+| `via x` | `pray darkstar aiuto x` |
+| `c via` | uguale (il grezzo ignora `c`/`r`/`m`) |
+
 Dopo modifiche: `nspellaliasesreload`. Elenco: `nspellaliases`. Non usare come
 shortcut nomi riservati (`c`, `r`, `m`, comandi `n*`).
 
-Il vecchio file `nebbie-cast-spells.txt` era per il **pannello spell GUI**,
+Il vecchio file `nebbie-cast-spells.txt` era per il **pannello spell GUI**, <!-- pragma: allowlist secret -->
 rimosso: non serve piu'. Se esiste ancora viene letto solo come lista extra di
 nomi spell per il parser `c`/`r`/`m`.
 
