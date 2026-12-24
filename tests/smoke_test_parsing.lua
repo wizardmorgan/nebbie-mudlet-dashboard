@@ -4,6 +4,12 @@
 
 -- Mock minimale delle API Mudlet usate al top-level dello script (side-effect free)
 function getMudletHomeDir() return "/tmp" end
+function getEpoch() return os.time() end
+function deleteLine() end
+function replace() end
+function killKey() end
+function tempKey() return 1 end
+mudlet = mudlet or { keymodifier = { Control = 1, Shift = 2 }, key = { G = 1, R = 2 } }
 io = io or {}
 io.exists = function() return false end
 table.save = function() end
@@ -3693,6 +3699,74 @@ do
   NebbieDash.setIdentWearSlotsManual = origSet
   NebbieDash.refreshIdentUi = origRefresh
 end
+
+-- Gruppo + Recount (1.16.60)
+check("gruppo: header con nome",
+  NebbieDash.parseGroupHeaderName('Your group "I cacciatori" consists of:') == "I cacciatori")
+check("gruppo: header senza nome",
+  NebbieDash.parseGroupHeaderName("Your group consists of:") == "")
+local lead = NebbieDash.parseGroupMemberLine(
+  "    Cataklisma      (Head of group) HP:99% MANA:80% MV:90%")
+check("gruppo: parse capo", lead and lead.nome == "Cataklisma" and lead.capo == true and lead.hp == 99)
+local fol = NebbieDash.parseGroupMemberLine(
+  "    GreenBlade                      HP: 8% MANA:70% MV:60%")
+check("gruppo: parse follower HP con spazio", fol and fol.nome == "GreenBlade" and fol.hp == 8 and not fol.capo)
+local evoc = NebbieDash.parseGroupMemberLine(
+  "    vrock                       (O) HP:80% MANA:10% MV:10%")
+check("gruppo: parse evocazione (O)", evoc and evoc.nome == "vrock" and evoc.ordine == true)
+check("gruppo: evocazione da minuscola", NebbieDash.gruppoEvocazione("vrock") == true)
+check("gruppo: PG non e' evocazione", NebbieDash.gruppoEvocazione("GreenBlade") == false)
+
+NebbieDash.currentChar = "NomiyaMaki"
+NebbieDash.getCharData("NomiyaMaki").castPrefix = "r"
+lastSent = nil
+NebbieDash.gruppoCast("heal", "greenblade")
+check("gruppo: cast rispetta nclass r", lastSent == "recall 'heal' greenblade")
+lastSent = nil
+NebbieDash.gruppoCast("fireshield")
+check("gruppo: fireshield senza bersaglio e nclass r", lastSent == "recall 'fireshield'")
+NebbieDash.getCharData("NomiyaMaki").castPrefix = "m"
+lastSent = nil
+NebbieDash.gruppoCast("sanctuary", "GreenBlade")
+check("gruppo: cast rispetta nclass m", lastSent == "mind 'sanctuary' GreenBlade")
+NebbieDash.getCharData("NomiyaMaki").castPrefix = "c"
+lastSent = nil
+NebbieDash.gruppoCast("second wind", "GreenBlade")
+check("gruppo: cast rispetta nclass c", lastSent == "cast 'second wind' GreenBlade")
+
+-- Recount attribuzione
+NebbieDash._gruppo.membri = {
+  { nome = "NomiyaMaki", hp = 100 },
+  { nome = "GreenBlade", hp = 80 },
+}
+NebbieDash._gruppo.inGruppo = true
+NebbieDash._gruppo.tGroup = os.time()
+NebbieDash.recountAzzera()
+NebbieDash.recountRiga("Colpisci GreenBlade. [12]", 12)
+check("recount: danno tuo", (NebbieDash._recount.sco.danni["NomiyaMaki"] or 0) == 12)
+NebbieDash.recountRiga("GreenBlade colpisce un orco. [20]", 20)
+check("recount: danno compagno", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 20)
+NebbieDash.recountRiga("L'orco ti colpisce. [-9]", -9)
+check("recount: danno subito", (NebbieDash._recount.sco.subiti["NomiyaMaki"] or 0) == 9)
+NebbieDash.recountRiga("Curi GreenBlade. [15]", 15)
+check("recount: cura fatta", (NebbieDash._recount.sco.cure["NomiyaMaki"] or 0) == 15)
+check("recount: cura ricevuta", (NebbieDash._recount.sco.curati["GreenBlade"] or 0) == 15)
+check("recount: mia Colpisci", NebbieDash.recountMia("Colpisci un orco."))
+check("recount: nome proprio", NebbieDash.recountNomeProprio("GreenBlade congela il duergar.") == "GreenBlade")
+
+-- impara hpMax: perso 20% e netto 100 -> max 500
+local nuovo = { nome = "GreenBlade", hp = 60 }
+local vecchio = { hpBase = 80, netto = 100 }
+NebbieDash._gruppo.hpMax = {}
+NebbieDash.gruppoImpara(nuovo, vecchio)
+check("gruppo: impara hpMax", NebbieDash._gruppo.hpMax["greenblade"] == 500)
+
+local helpGR = ""
+for _, row in ipairs(NebbieDash.HELP_TEXT or {}) do
+  helpGR = helpGR .. tostring(row[1] or "") .. " "
+end
+check("help: ngruppo", helpGR:find("ngruppo", 1, true) ~= nil)
+check("help: nrecount", helpGR:find("nrecount", 1, true) ~= nil)
 
 print("")
 if failures == 0 then

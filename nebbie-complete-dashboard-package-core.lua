@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.59"
+local PKG_VER = "1.16.60"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -1214,6 +1214,9 @@ function NebbieDash.setCurrentCharacter(name, manual)
   if type(NebbieDash.achOnCharacterChanged) == "function" then
     NebbieDash.achOnCharacterChanged(name)
   end
+  if type(NebbieDash.gruppoOnCharacterChanged) == "function" then
+    NebbieDash.gruppoOnCharacterChanged(name)
+  end
   if not manual then
     tempTimer(1.2, function()
       NebbieDash.maybeSanityResyncEq(name)
@@ -1387,6 +1390,12 @@ function NebbieDash.onPromptLine()
   end
   if type(NebbieDash.achOnPrompt) == "function" then
     NebbieDash.achOnPrompt()
+  end
+  if type(NebbieDash.gruppoOnPrompt) == "function" then
+    NebbieDash.gruppoOnPrompt(parsed)
+  end
+  if type(NebbieDash.recountOnPrompt) == "function" then
+    NebbieDash.recountOnPrompt()
   end
 end
 
@@ -1725,7 +1734,7 @@ NebbieDash.SHORTCUT_RESERVED = {
   nlayout = true, nchar = true, nclass = true, nfont = true, nwidth = true, nitemlen = true,
   nspellwarn = true, nspeedwalks = true, nspeeddelay = true, nheights = true, nleftheights = true,
   nclanslot = true, nloot = true, nautoloot = true, nautosplit = true, nsplit = true,
-  ngroupfollow = true, nsigilli = true,
+  ngroupfollow = true, ngruppo = true, nrecount = true, nsigilli = true,
   nautostand = true, nautodisarm = true, nautofeed = true, nhungermacros = true, nitemkeywords = true,
   nforgetspell = true, nbatch = true, nbatchreload = true, nbatchverify = true,
   nidentbatch = true, nidentbatchreload = true, nspellaliases = true, nspellaliasesreload = true,
@@ -7838,7 +7847,9 @@ NebbieDash.HELP_TEXT = {
   { "ngoldalert [on|off|status]", "Allarme se G: scende senza spesa volontaria." },
   { "ngroupcmd …", "Comando di gruppo (vedi USAGE)." },
   { "ngroupfollow [on|off|status|refresh]", "Segui il capo (Head of group) in portal/pool." },
+  { "ngruppo [off|refresh|auto|help]", "Finestra gruppo (Ctrl+Shift+G): HP, sanc, cure." },
   { "nloot", "Prende monete dal cadavere (corp / pile of bones)." },
+  { "nrecount [danni|subiti|cure|me|gt|goss]", "Recount danni/cure gruppo (Ctrl+Shift+R; serve set pwp all)." },
   { "nsigilli [on|off|status|set …]", "gt automatico su \"I sigilli cedono su ogni cumulo\"." },
   { "nsplit <n>", "Split manuale col gruppo." },
 
@@ -8527,6 +8538,9 @@ function NebbieDash.onDataSendRequest(_, cmd)
       NebbieDash.digAutoActivateFromDigCommand()
     end
   end
+  if type(NebbieDash.gruppoOnSend) == "function" then
+    NebbieDash.gruppoOnSend(_, cmd)
+  end
   -- Distingue gossip self ("Tu dici…") da say in nchat.
   if NebbieDash.isGossipCommand(cmd) then  -- pragma: allowlist secret
     NebbieDash._pendingSelfGossip = true  -- pragma: allowlist secret
@@ -8867,6 +8881,9 @@ function NebbieDash.onCombatEndLine()
   local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
   if not NebbieDash.isCombatExpLine(text) then return end
   NebbieDash.scheduleAutoLoot()
+  if type(NebbieDash.gruppoOnCombatEnd) == "function" then
+    NebbieDash.gruppoOnCombatEnd()
+  end
 end
 
 function NebbieDash.scheduleAutoLoot()
@@ -16182,6 +16199,9 @@ function NebbieDash.teardownTriggers()
   if type(NebbieDash.teardownAchTriggers) == "function" then
     NebbieDash.teardownAchTriggers()
   end
+  if type(NebbieDash.teardownGruppoRecountTriggers) == "function" then
+    NebbieDash.teardownGruppoRecountTriggers()
+  end
 end
 
 function NebbieDash.installTriggers()
@@ -16353,6 +16373,9 @@ function NebbieDash.installTriggers()
   swTrig(tempTrigger("Non vedi nient'altro che stelle", [[NebbieDash.onSpeedwalkGameLine()]]))
   if NebbieDash._groupSoloTrig then pcall(disableTrigger, NebbieDash._groupSoloTrig) end
   if NebbieDash._groupHeaderTrig then pcall(disableTrigger, NebbieDash._groupHeaderTrig) end
+  if type(NebbieDash.installGruppoRecountTriggers) == "function" then
+    NebbieDash.installGruppoRecountTriggers()
+  end
   -- Anonymous event handler: registrazione additiva per (evento, handler).
   -- Chiamati per nome → sempre la versione piu' recente del codice. Evita il
   -- buco in cui `_eventHandlersRegistered=true` da un package vecchio saltava
@@ -16462,6 +16485,9 @@ function NebbieDash.boot(forceAnnounce)
   NebbieDash.loadHungerMacros()
   NebbieDash.loadItemKeywords()
   NebbieDash.loadDigLootRules()
+  if type(NebbieDash.loadGruppoRecountPrefs) == "function" then
+    NebbieDash.loadGruppoRecountPrefs()
+  end
   NebbieDash.loadBatchCommands()
   NebbieDash.loadBatchItems()
   NebbieDash.installTriggers()
@@ -16544,4 +16570,1472 @@ function NebbieDash.runFix()
   NebbieDash.teardownGui()
   NebbieDash.boot(true)
   cecho("<green>[NebbieDash] nfix completato.\n")
+end
+
+-- Nebbie Gruppo + Nebbie Recount (incorporati nella dashboard).
+-- Fonte: script di Pino (Gruppo 24/12/26b, Recount 23/12/26g) e server
+-- NebbieArcane/Server develop: set pwp all, group, prompt S/s F/f.
+-- Identita': NebbieDash.currentChar. Cast: nclass (cast/recall/mind).
+-- Group automatico come Pino: join/leave, morto, fine fight, auto 15/30s.
+
+NebbieDash = NebbieDash or {}
+
+NebbieDash.GRUPPO_CURE = { "heal", "minor heal", "cure critic", "cure serious", "cure light" }
+NebbieDash.GRUPPO_CURE_CORTO = {
+  heal = "heal", ["minor heal"] = "minor", ["cure critic"] = "critic",
+  ["cure serious"] = "serious", ["cure light"] = "light",
+}
+NebbieDash.GRUPPO_AUTO_VALORI = { 0, 30, 15 }
+NebbieDash.GRUPPO_TICK = 75
+NebbieDash.RECOUNT_PAUSA = 15
+
+local function gstate()
+  NebbieDash._gruppo = NebbieDash._gruppo or {
+    membri = {}, inGruppo = false, nomeGruppo = nil, auto = 0,
+    cure = { sinistro = "heal", destro = "cure critic" },
+    hpMax = {}, evocAperte = false, silenzio = 0, visibile = false,
+    nuovi = nil, nascondo = false, tGroup = nil, inAttesa = nil,
+  }
+  return NebbieDash._gruppo
+end
+
+local function rstate()
+  local function nuovo()
+    return { danni = {}, subiti = {}, cure = {}, curati = {}, inizio = nil, fine = nil, durata = 0 }
+  end
+  NebbieDash._recount = NebbieDash._recount or {
+    vista = "danni", ambito = "scontro", visibile = false, aperta = false,
+    ses = nuovo(), sco = nuovo(), firme = {}, ultimoCast = nil,
+  }
+  return NebbieDash._recount
+end
+
+function NebbieDash.gruppoIo()
+  local n = NebbieDash.currentChar
+  if n and n ~= "" then return n end
+  return nil
+end
+
+function NebbieDash.gruppoEIo(nome)
+  local me = NebbieDash.gruppoIo()
+  return me and nome and tostring(nome):lower() == me:lower()
+end
+
+function NebbieDash.gruppoEvocazione(nome)
+  nome = tostring(nome or "")
+  return nome:sub(1, 1):match("%l") ~= nil
+end
+
+function NebbieDash.parseGroupHeaderName(text)
+  text = NebbieDash.stripColors(text or "")
+  local nome = text:match('^Your group%s+"([^"]+)"%s+consists of:')
+  if nome then return nome end
+  if text:match("^Your group%s+consists of:") then return "" end
+  return nil
+end
+
+-- Formato server (act.other.cpp do_group), dopo strip colori:
+--   "    Cataklisma      (Head of group) HP:99% MANA:80% MV:90%"
+--   "    GreenBlade                      HP:80% MANA:70% MV:60%"
+--   "    vrock                       (O) HP:80% MANA:10% MV:10%"
+-- HP %2.0f puo' avere uno spazio: "HP: 9%".
+function NebbieDash.parseGroupMemberLine(text)
+  text = NebbieDash.stripColors(text or "")
+  local name, flags, hp, mp, mv = text:match(
+    "^%s+(%S+)%s+(.-)%s*HP:%s*(%d+)%%%s+MANA:%s*(%d+)%%%s+MV:%s*(%d+)%%")
+  if not name then return nil end
+  flags = flags or ""
+  return {
+    nome = name,
+    capo = flags:find("Head of group", 1, true) ~= nil,
+    ordine = flags:find("(O)", 1, true) ~= nil,
+    hp = tonumber(hp), mp = tonumber(mp), mv = tonumber(mv),
+  }
+end
+
+function NebbieDash.gruppoKnowsSpell(spell)
+  local name = NebbieDash.currentChar
+  if not name or not spell then return nil end
+  local order = NebbieDash.getCharData(name).knownSpellOrder or {}
+  if #order == 0 then return nil end
+  local want = tostring(spell):lower()
+  for _, s in ipairs(order) do
+    if tostring(s):lower() == want then return true end
+  end
+  return false
+end
+
+-- Cast dai clic: prefisso nclass. Fireshield senza bersaglio (solo se stessi).
+function NebbieDash.gruppoCast(spell, target)
+  spell = (spell or ""):match("^%s*(.-)%s*$") or ""
+  if spell == "" then return false end
+  local charName = NebbieDash.currentChar
+  if not charName then
+    cecho("<orange>[NebbieDash] Nessun personaggio attivo -- attendi il prompt o usa nchar.\n")
+    return false
+  end
+  if NebbieDash.gruppoKnowsSpell(spell) == false then
+    cecho("<orange>[NebbieDash] Gruppo: questo PG non conosce " .. spell .. ".\n")
+    return false
+  end
+  if spell == "fireshield" then
+    local prefix = NebbieDash.getCastPrefixForCharacter(charName)
+    local cmdWord = NebbieDash.CAST_PREFIX[prefix]
+    if not cmdWord then return false end
+    send(cmdWord .. " 'fireshield'", false)
+    return true
+  end
+  return NebbieDash.sendCastSpell(spell, target)
+end
+
+function NebbieDash.gruppoCerca(nome)
+  if not nome then return nil end
+  nome = tostring(nome):lower()
+  for _, m in ipairs(gstate().membri) do
+    if m.nome:lower() == nome or (m.bersaglio and m.bersaglio:lower() == nome) then
+      return m
+    end
+  end
+  return nil
+end
+
+function NebbieDash.gruppoPrefPath()
+  return NebbieDash.configPath("nebbie-gruppo-recount.lua")
+end
+
+function NebbieDash.saveGruppoRecountPrefs()
+  local g, r = gstate(), rstate()
+  local path = NebbieDash.gruppoPrefPath()
+  if type(table.save) == "function" then
+    pcall(table.save, path, {
+      auto = g.auto, evocAperte = g.evocAperte, hpMax = g.hpMax, cure = g.cure,
+      vista = r.vista, ambito = r.ambito, recountAperta = r.visibile and true or false,
+    })
+  end
+end
+
+function NebbieDash.loadGruppoRecountPrefs()
+  gstate()
+  rstate()
+  local path = NebbieDash.gruppoPrefPath()
+  if type(io.exists) ~= "function" or not io.exists(path) then return end
+  local p = {}
+  if type(table.load) ~= "function" or not pcall(table.load, path, p) then return end
+  local g, r = gstate(), rstate()
+  if p.auto ~= nil then g.auto = tonumber(p.auto) or 0 end
+  if p.evocAperte ~= nil then g.evocAperte = p.evocAperte and true or false end
+  if type(p.hpMax) == "table" then g.hpMax = p.hpMax end
+  if type(p.cure) == "table" and p.cure.sinistro then g.cure = p.cure end
+  if p.vista then r.vista = p.vista end
+  if p.ambito then r.ambito = p.ambito end
+  if p.recountAperta then r.aperta = true end
+end
+
+-- Comando group senza mostrarlo (Pino): non accodare se il precedente
+-- non ha ancora risposto, ne' se l'ultimo aggiornamento e' di pochi secondi.
+function NebbieDash.gruppoManda(visibile, forza)
+  local g = gstate()
+  if g.timerRichiesta and type(killTimer) == "function" then
+    pcall(killTimer, g.timerRichiesta)
+    g.timerRichiesta = nil
+  end
+  local ora = os.time()
+  if g.inAttesa and ora - g.inAttesa < 15 then return end
+  if not forza and g.tGroup and ora - g.tGroup < 5 then return end
+  if not visibile then g.silenzio = (g.silenzio or 0) + 1 end
+  g.inAttesa = ora
+  g._attesoSilenzioso = not visibile
+  send("group", false)
+end
+
+function NebbieDash.gruppoRichiedi(ritardo, forza)
+  local g = gstate()
+  if forza then g.forza = true end
+  if g.timerRichiesta then return end
+  g.timerRichiesta = tempTimer(ritardo or 1, function()
+    g.timerRichiesta = nil
+    local f = g.forza
+    g.forza = nil
+    NebbieDash.gruppoManda(false, f)
+  end)
+end
+
+local function hideGruppoLine()
+  local g = gstate()
+  if not g.nascondo then return end
+  local text = line or ""
+  if text:find("Hai (", 1, true) then
+    if type(selectString) == "function" and type(replace) == "function" then
+      if selectString(matches and matches[1] or text, 1) > -1 then replace("") end
+    end
+  elseif type(deleteLine) == "function" then
+    deleteLine()
+  end
+end
+
+-- Prima di nascondere, aggiorna autosplit e group follow (stesse righe).
+local function notifyDashGroupLine(text)
+  text = text or line or ""
+  if NebbieDash.isGroupSoloLine and NebbieDash.isGroupSoloLine(text) then
+    if type(NebbieDash.onGroupSoloLine) == "function" then NebbieDash.onGroupSoloLine() end
+    if type(NebbieDash.onGroupFollowSoloLine) == "function" then NebbieDash.onGroupFollowSoloLine() end
+  end
+  if NebbieDash.isGroupHeaderLine and NebbieDash.isGroupHeaderLine(text) then
+    if type(NebbieDash.onGroupHeaderLine) == "function" then NebbieDash.onGroupHeaderLine() end
+  end
+  if type(NebbieDash.parseGroupLeaderName) == "function" and NebbieDash.parseGroupLeaderName(text) then
+    if type(NebbieDash.onGroupLeaderSeenLine) == "function" then NebbieDash.onGroupLeaderSeenLine() end
+  end
+end
+
+function NebbieDash.gruppoImpara(nuovo, vecchio)
+  local g = gstate()
+  local base, netto = vecchio.hpBase, vecchio.netto
+  if not (base and netto and nuovo.hp) then return end
+  local dp = base - nuovo.hp
+  if math.abs(dp) < 10 or math.abs(netto) < 50 or (dp > 0) ~= (netto > 0) then return end
+  local campione = netto * 100 / dp
+  if campione < 50 or campione > 20000 then return end
+  local k = nuovo.nome:lower()
+  local prima = g.hpMax[k]
+  g.hpMax[k] = math.floor((prima and (prima * 0.7 + campione * 0.3) or campione) + 0.5)
+  NebbieDash.saveGruppoRecountPrefs()
+end
+
+-- n > 0 danno preso, n < 0 cura ricevuta (chiamato da Recount)
+function NebbieDash.gruppoStimaDanno(nome, n)
+  local g = gstate()
+  if not g.inGruppo then return end
+  local m = NebbieDash.gruppoCerca(nome)
+  if not m or NebbieDash.gruppoEIo(m.nome) then return end
+  m.netto = (m.netto or 0) + n
+  local max = g.hpMax[m.nome:lower()]
+  if not (max and m.hpBase) then return end
+  local abs = m.hpBase * max / 100 - m.netto
+  m.hpStima = math.max(0, math.min(100, math.floor(abs * 100 / max + 0.5)))
+  g.stimaSporca = true
+end
+
+local function prossimoTick()
+  local d = NebbieDash.GRUPPO_TICK
+  local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  return ora + d / 2, d
+end
+
+local function cambiaEff(m, eff, stato, esatto, durata)
+  if not m then return end
+  if m[eff] ~= stato then m[eff .. "T"] = os.time() end
+  m[eff] = stato
+  m[eff .. "Stimato"] = nil
+  m[eff .. "DaLook"] = (not esatto and stato == "on") or nil
+  if esatto then
+    local pt, d = prossimoTick()
+    if stato == "on" then
+      durata = durata or 3
+      m[eff .. "Scade"], m[eff .. "Fine"] = pt + (durata - 2) * d, pt + durata * d
+    elseif stato == "scade" then
+      local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+      m[eff .. "Scade"], m[eff .. "Fine"] = nil, ora + 2 * d
+    else
+      m[eff .. "Scade"], m[eff .. "Fine"] = nil, nil
+    end
+  elseif stato == "on" then
+    local _, d = prossimoTick()
+    local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+    m[eff .. "Scade"], m[eff .. "Fine"] = nil, ora + 4 * d
+  else
+    m[eff .. "Scade"], m[eff .. "Fine"] = nil, nil
+  end
+  NebbieDash.gruppoDisegna()
+end
+
+local function trovaMembro(desc, stato, eff)
+  eff = eff or "sanc"
+  local m = NebbieDash.gruppoCerca(desc)
+  if m then return m end
+  local d = " " .. tostring(desc or ""):lower():gsub("[%p]", " ") .. " "
+  local cand = {}
+  for _, x in ipairs(gstate().membri) do
+    if d:find(" " .. x.nome:lower() .. " ", 1, true) then cand[#cand + 1] = x end
+  end
+  local u = gstate().ultimoSanc
+  local oraE = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  if not (eff == "sanc" and stato == "on" and u and os.time() - u.t < 60
+      and gstate().sancPronunciato and oraE - gstate().sancPronunciato < 3) then
+    u = nil
+  end
+  if u then
+    for _, x in ipairs(gstate().membri) do
+      if (x.bersaglio or x.nome):lower() == u.chi or (#cand ~= 1 and x.nome:lower() == u.chi) then
+        gstate().ultimoSanc = nil
+        return x
+      end
+    end
+  end
+  if #cand == 1 then return cand[1] end
+  if #cand > 1 then
+    table.sort(cand, function(a, b) return (a[eff .. "T"] or 0) < (b[eff .. "T"] or 0) end)
+    for _, x in ipairs(cand) do
+      if stato == "on" and x[eff] ~= "on" then return x end
+      if stato ~= "on" and (x[eff] == "on" or x[eff] == "scade") then return x end
+    end
+    return cand[1]
+  end
+  return nil
+end
+
+local function perParola(desc)
+  local m = NebbieDash.gruppoCerca(desc)
+  if m then return m end
+  local d = " " .. tostring(desc or ""):lower():gsub("[%p]", " ") .. " "
+  local trovato
+  for _, x in ipairs(gstate().membri) do
+    if d:find(" " .. x.nome:lower() .. " ", 1, true) then
+      if trovato and trovato.nome:lower() ~= x.nome:lower() then return nil end
+      trovato = trovato or x
+    end
+  end
+  return trovato
+end
+
+function NebbieDash.gruppoFinishCapture()
+  local g = gstate()
+  if not g.nuovi then return end
+  local vecchi = {}
+  for _, m in ipairs(g.membri) do vecchi[(m.bersaglio or m.nome):lower()] = m end
+  g.membri = g.nuovi
+  local visti = {}
+  for i = #g.membri, 1, -1 do
+    local m = g.membri[i]
+    local k = m.nome:lower()
+    visti[k] = (visti[k] or 0) + 1
+    m.bersaglio = visti[k] > 1 and (visti[k] .. "." .. m.nome) or m.nome
+    local v = vecchi[m.bersaglio:lower()]
+    if v then
+      m.sanc, m.sancT = v.sanc, v.sancT
+      m.sancFine, m.sancScade, m.sancStimato = v.sancFine, v.sancScade, v.sancStimato
+      m.fs, m.fsT, m.fsFine, m.fsScade, m.fsStimato = v.fs, v.fsT, v.fsFine, v.fsScade, v.fsStimato
+      m.sancDaLook, m.fsDaLook = v.sancDaLook, v.fsDaLook
+      NebbieDash.gruppoImpara(m, v)
+    end
+    m.hpBase, m.netto, m.hpStima = m.hp, 0, nil
+  end
+  g.nuovi = nil
+  local eraSilenzioso = g.nascondo
+  g.nascondo = false
+  g.tGroup = os.time()
+  g.inGruppo = true
+  g.inAttesa = nil
+  NebbieDash.gruppoDisegna()
+  if eraSilenzioso then
+    local pezzi, nEvoc = {}, 0
+    for _, m in ipairs(g.membri) do
+      if NebbieDash.gruppoEvocazione(m.nome) then nEvoc = nEvoc + 1
+      else pezzi[#pezzi + 1] = string.format("%s %s%%", m.nome, m.hp or "?") end
+    end
+    if nEvoc > 0 then pezzi[#pezzi + 1] = "+" .. nEvoc .. " evocazioni" end
+    cecho("<grey>[NebbieDash] Gruppo aggiornato: " .. table.concat(pezzi, ", ") .. "\n")
+  end
+  if g.inGruppo then NebbieDash.gruppoMostra(false) end
+end
+
+function NebbieDash.gruppoOnHeaderLine()
+  local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
+  local nome = NebbieDash.parseGroupHeaderName(text)
+  if nome == nil then return end
+  notifyDashGroupLine(text)
+  local g = gstate()
+  g.inAttesa = nil
+  g.nascondo = (g.silenzio or 0) > 0
+  if g.silenzio > 0 then g.silenzio = g.silenzio - 1 end
+  g.nuovi = {}
+  g.inGruppo = true
+  g.nomeGruppo = (nome ~= "" and nome) or nil
+  hideGruppoLine()
+  if g.timerFine and type(killTimer) == "function" then pcall(killTimer, g.timerFine) end
+  g.timerFine = tempTimer(0.4, function()
+    g.timerFine = nil
+    NebbieDash.gruppoFinishCapture()
+  end)
+end
+
+function NebbieDash.gruppoOnMemberLine()
+  local g = gstate()
+  if not g.nuovi then return end
+  local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
+  local parsed = NebbieDash.parseGroupMemberLine(text)
+  if not parsed then return end
+  notifyDashGroupLine(text)
+  parsed.t = os.time()
+  g.nuovi[#g.nuovi + 1] = parsed
+  hideGruppoLine()
+end
+
+function NebbieDash.gruppoOnSoloLine()
+  local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
+  if not (NebbieDash.isGroupSoloLine and NebbieDash.isGroupSoloLine(text)) then return end
+  notifyDashGroupLine(text)
+  local g = gstate()
+  if (g.silenzio or 0) > 0 then
+    g.silenzio = g.silenzio - 1
+    g.nascondo = true
+    hideGruppoLine()
+    g.nascondo = false
+    cecho("<grey>[NebbieDash] Gruppo: non sei in un gruppo\n")
+  end
+  g.inAttesa = nil
+  g.inGruppo, g.membri, g.nomeGruppo, g.tGroup = false, {}, nil, os.time()
+  g.nuovi = nil
+  NebbieDash.gruppoDisegna()
+end
+
+function NebbieDash.gruppoOnJoinLine()
+  NebbieDash.gruppoMostra(true)
+  gstate().visibile = true
+  NebbieDash.gruppoRichiedi(1, true)
+end
+
+function NebbieDash.gruppoOnOtherJoinLine()
+  local text = line or ""
+  text = NebbieDash.stripColors(text)
+  local who, capo = text:match("^(%S+) is now a member of (%S+)'s group%.")
+  if not who then return end
+  if NebbieDash.gruppoEIo(capo) or gstate().inGruppo then
+    if NebbieDash.gruppoEIo(capo) then
+      NebbieDash.gruppoMostra(true)
+      gstate().visibile = true
+    end
+    NebbieDash.gruppoRichiedi(1, true)
+  end
+end
+
+function NebbieDash.gruppoOnFormLine()
+  NebbieDash.gruppoRichiedi(1, true)
+end
+
+function NebbieDash.gruppoOnKickLine()
+  local text = NebbieDash.stripColors(line or "")
+  local _, capo = text:match("^(%S+) has been kicked out of (%S+)'s group!")
+  if gstate().inGruppo or (capo and NebbieDash.gruppoEIo(capo)) then
+    NebbieDash.gruppoRichiedi(1, true)
+  end
+end
+
+function NebbieDash.gruppoOnLeaveLine()
+  local g = gstate()
+  g.inGruppo, g.membri, g.nomeGruppo = false, {}, nil
+  NebbieDash.gruppoDisegna()
+end
+
+-- Come Pino: un seguace che smette di seguirti esce dal gruppo.
+function NebbieDash.gruppoOnStopFollowLine()
+  if gstate().inGruppo then NebbieDash.gruppoRichiedi(1, true) end
+end
+
+function NebbieDash.gruppoOnDeathLine()
+  local g = gstate()
+  if g.inGruppo and #g.membri > 1 then NebbieDash.gruppoRichiedi(2) end
+end
+
+function NebbieDash.gruppoOnCombatEnd()
+  local g = gstate()
+  if g.inGruppo and #g.membri > 1 then NebbieDash.gruppoRichiedi(1.5) end
+end
+
+function NebbieDash.gruppoOnSancMsg(desc, stato)
+  if not gstate().inGruppo then return end
+  desc = (desc or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local m = trovaMembro(desc, stato)
+  if m and not NebbieDash.gruppoEIo(m.nome) then cambiaEff(m, "sanc", stato, true) end
+end
+
+function NebbieDash.gruppoOnFsMsg(desc, stato, durata)
+  if not gstate().inGruppo then return end
+  desc = (desc or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local m = trovaMembro(desc, stato, "fs")
+  if m and not NebbieDash.gruppoEIo(m.nome) then cambiaEff(m, "fs", stato, true, durata) end
+end
+
+function NebbieDash.gruppoOnRoomAuraLine()
+  if not gstate().inGruppo then return end
+  local text = NebbieDash.stripColors(line or "")
+  local desc = text:match("^(.+) brilla di luce propria!")
+  if desc then
+    local m = perParola(desc)
+    if m and not NebbieDash.gruppoEIo(m.nome) and m.sanc ~= "on" and m.sanc ~= "scade" then
+      cambiaEff(m, "sanc", "on")
+    end
+    return
+  end
+  desc = text:match("^(.+) e' avvolt[oa] in una luce fiammeggiante!")
+  if desc then
+    local m = perParola(desc)
+    if m and not NebbieDash.gruppoEIo(m.nome) and m.fs ~= "on" and m.fs ~= "scade" then
+      cambiaEff(m, "fs", "on")
+    end
+  end
+end
+
+function NebbieDash.gruppoOnLookDescLine()
+  local g = gstate()
+  local look = g.guardo
+  if not look or os.time() - look.t > 10 then return end
+  local text = NebbieDash.stripColors(line or "")
+  local chi = text:match("^(.+?) e' ")
+  if not chi then return end
+  chi = chi:lower()
+  local nome = look.prefisso:lower()
+  if chi ~= nome and chi:sub(-#nome - 1) ~= ("." .. nome) and chi:sub(-#nome - 1) ~= (" " .. nome) then
+    return
+  end
+  look.righe = look.righe + 1
+  if text:find("rilucente aura bianca", 1, true) then look.aura = true end
+  if text:find("da fiamme ardenti", 1, true) then look.fuoco = true end
+end
+
+function NebbieDash.gruppoOnPrompt(parsed)
+  local g = gstate()
+  if g.guardo then
+    local look = g.guardo
+    if look.righe == 0 then
+      if os.time() - look.t > 10 then g.guardo = nil end
+    else
+      g.guardo = nil
+      if look.aura then
+        if look.m.sanc ~= "on" and look.m.sanc ~= "scade" then cambiaEff(look.m, "sanc", "on") end
+      else
+        cambiaEff(look.m, "sanc", "off")
+      end
+      if look.fuoco then
+        if look.m.fs ~= "on" and look.m.fs ~= "scade" then cambiaEff(look.m, "fs", "on") end
+      else
+        cambiaEff(look.m, "fs", "off")
+      end
+    end
+  end
+  if g.stimaSporca then
+    g.stimaSporca = false
+    NebbieDash.gruppoDisegna()
+  end
+  if not g.inGruppo or not parsed or not parsed.name then return end
+  local m = NebbieDash.gruppoCerca(parsed.name)
+  if not m then return end
+  local function pc(a, b)
+    a, b = tonumber(a), tonumber(b)
+    return (b and b > 0) and math.floor(a * 100 / b + 0.5) or 0
+  end
+  local hp, mp, mv = pc(parsed.hp, parsed.hpmax), pc(parsed.mana, parsed.manamax), pc(parsed.move, parsed.movemax)
+  local f = parsed.codes or ""
+  local s = f:find("S", 1, true) and "on" or (f:find("s", 1, true) and "scade" or "off")
+  local fz = f:find("F", 1, true) and "on" or (f:find("f", 1, true) and "scade" or "off")
+  if hp ~= m.hp or mp ~= m.mp or mv ~= m.mv or s ~= m.sanc or fz ~= m.fs then
+    if s ~= m.sanc then m.sancT = os.time() end
+    if fz ~= m.fs then m.fsT = os.time() end
+    m.hp, m.mp, m.mv, m.sanc, m.fs, m.t = hp, mp, mv, s, fz, os.time()
+    NebbieDash.gruppoDisegna()
+  end
+end
+
+function NebbieDash.gruppoOnSend(_, cmd)
+  local c = (cmd or ""):lower()
+  local chi = c:match("^%s*c%a*%s+'sanc[^']*'%s+(%S+)")
+    or c:match("^%s*c%a*%s+sanc%a*%s+(%S+)")
+    or c:match("^%s*r%a*%s+'sanc[^']*'%s+(%S+)")
+    or c:match("^%s*r%a*%s+sanc%a*%s+(%S+)")
+    or c:match("^%s*m%a*%s+'sanc[^']*'%s+(%S+)")
+    or c:match("^%s*m%a*%s+sanc%a*%s+(%S+)")
+  if chi then gstate().ultimoSanc = { chi = chi, t = os.time() } end
+  local lookChi = c:match("^%s*l%a*%s+(%S+)%s*$")
+  if lookChi and gstate().inGruppo then
+    local w = c:match("^%s*(%a+)")
+    if w and ("look"):find("^" .. w) then
+      local bersaglio, abbr, nAbbr = nil, nil, 0
+      for _, x in ipairs(gstate().membri) do
+        local b, n = (x.bersaglio or x.nome):lower(), x.nome:lower()
+        if b == lookChi or n == lookChi then bersaglio = x; break end
+        if b:sub(1, #lookChi) == lookChi or n:sub(1, #lookChi) == lookChi then
+          abbr = x; nAbbr = nAbbr + 1
+        end
+      end
+      if not bersaglio and nAbbr == 1 then bersaglio = abbr end
+      if bersaglio and not NebbieDash.gruppoEIo(bersaglio.nome) then
+        gstate().guardo = { m = bersaglio, t = os.time(), righe = 0, aura = false, prefisso = bersaglio.nome }
+      end
+    end
+  end
+  local word = c:match("^%s*(%S+)")
+  if word == "group" or word == "gruppo" then
+    -- group digitato dall'utente: mostra la risposta
+    gstate()._userGroup = true
+  end
+end
+
+function NebbieDash.gruppoOnPronuncia()
+  local text = NebbieDash.stripColors(line or "")
+  if text:match("^Pronunci le parole, 'sanc") then
+    gstate().sancPronunciato = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  end
+  NebbieDash.recountOnCastLine(text)
+end
+
+function NebbieDash.gruppoTickExpiry()
+  local g = gstate()
+  local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  local cambiato = false
+  for _, m in ipairs(g.membri) do
+    for _, e in ipairs({ "sanc", "fs" }) do
+      if m[e .. "Fine"] and ora >= m[e .. "Fine"] + 10 and (m[e] == "on" or m[e] == "scade") then
+        m[e], m[e .. "T"], m[e .. "Stimato"] = m[e .. "DaLook"] and "forse" or "off", os.time(), true
+        m[e .. "Fine"], m[e .. "Scade"] = nil, nil
+        cambiato = true
+      elseif m[e .. "Scade"] and ora >= m[e .. "Scade"] + 10 and m[e] == "on" then
+        m[e], m[e .. "T"], m[e .. "Stimato"] = "scade", os.time(), true
+        m[e .. "Scade"] = nil
+        cambiato = true
+      end
+    end
+  end
+  if cambiato then NebbieDash.gruppoDisegna() end
+end
+
+function NebbieDash.gruppoOnCharacterChanged()
+  local g = gstate()
+  g.inGruppo, g.membri, g.nomeGruppo = false, {}, nil
+  g.guardo = nil
+  NebbieDash.gruppoDisegna()
+end
+
+-- ---------------------------------------------------------------------------
+-- Finestra Gruppo
+-- ---------------------------------------------------------------------------
+local function stileBarra(col, pct, spento)
+  local f = math.max(0.001, math.min(0.999, (pct or 0) / 100))
+  local c = spento and ("#55" .. col:sub(2)) or ("#99" .. col:sub(2))
+  return string.format([[QLabel { border: 1px solid #45475a; border-radius: 4px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 %s, stop:%.3f %s, stop:%.3f #1e1e2e, stop:1 #1e1e2e); }
+    QLabel::hover { border: 1px solid #ffffff; }]], c, f, c, f + 0.001)
+end
+
+local BOTTONE = [[QLabel { background-color: #313244; border: 1px solid #45475a; border-radius: 4px; }
+  QLabel::hover { background-color: #585b70; border: 1px solid #cdd6f4; }]]
+
+local function coloreHP(p)
+  if (p or 0) >= 67 then return "#40a02b" elseif (p or 0) >= 34 then return "#df8e1d" else return "#d20f39" end
+end
+
+local function makeContainer(name, title, x, y, w, h)
+  local container, backend = nil, nil
+  if type(Adjustable) == "table" and type(Adjustable.Container) == "table" then
+    local ok, res = pcall(function()
+      return Adjustable.Container:new({
+        name = name, x = x, y = y, width = w, height = h,
+        titleText = title, titleTxtColor = "white",
+        adjLabelstyle = "background-color: rgb(14, 14, 20); border: 2px solid rgb(120, 90, 50); border-radius: 6px;",
+      })
+    end)
+    if ok and res then container, backend = res, "adjustable" end
+  end
+  if not container and type(Geyser) == "table" and type(Geyser.UserWindow) == "table" then
+    local ok, res = pcall(function()
+      return Geyser.UserWindow:new({
+        name = name, titleText = title, x = x, y = y, width = w, height = h,
+        docked = false, autoDock = false, restoreLayout = true,
+      })
+    end)
+    if ok and res then container, backend = res, "userwindow" end
+  end
+  return container, backend
+end
+
+function NebbieDash.gruppoCrea()
+  local g = gstate()
+  if g.win then return true end
+  local win, backend = makeContainer("NebbieDashGruppo", "Gruppo", "58%", "8%", 470, 160)
+  if not win then return false end
+  g.win, g.backend = win, backend
+  if type(Geyser) ~= "table" or type(Geyser.Label) ~= "table" then return true end
+  g.titolo = Geyser.Label:new({ name = "NebbieDashGruppo_titolo", x = 4, y = 22, width = "-250px", height = 22 }, win)
+  g.btnCura = Geyser.Label:new({ name = "NebbieDashGruppo_cura", x = "-244px", y = 22, width = 96, height = 22 }, win)
+  g.btnAgg = Geyser.Label:new({ name = "NebbieDashGruppo_agg", x = "-144px", y = 22, width = 70, height = 22 }, win)
+  g.btnAuto = Geyser.Label:new({ name = "NebbieDashGruppo_auto", x = "-70px", y = 22, width = 66, height = 22 }, win)
+  pcall(function() g.btnCura:setStyleSheet(BOTTONE) end)
+  pcall(function() g.btnAgg:setStyleSheet(BOTTONE) end)
+  pcall(function() g.btnAuto:setStyleSheet(BOTTONE) end)
+  pcall(function()
+    g.btnCura:setClickCallback(function(ev)
+      NebbieDash.gruppoGiraCura((type(ev) == "table" and ev.button == "RightButton") and "destro" or "sinistro")
+    end)
+  end)
+  pcall(function()
+    g.btnAgg:setClickCallback(function()
+      g.inAttesa = nil
+      NebbieDash.gruppoManda(false, true)
+    end)
+  end)
+  pcall(function() g.btnAuto:setClickCallback(function() NebbieDash.gruppoCambiaAuto() end) end)
+  pcall(function() g.btnAgg:echo("<center><span style='font-size:12px; color:#a6e3a1;'>aggiorna</span></center>") end)
+  g.righe = {}
+  return true
+end
+
+local function rigaGruppo(i)
+  local g = gstate()
+  local r = g.righe[i]
+  if r then return r end
+  if type(Geyser) ~= "table" or type(Geyser.Label) ~= "table" then return nil end
+  r = {}
+  local n = "NebbieDashGruppo_r" .. i .. "_"
+  r.nome = Geyser.Label:new({ name = n .. "nome", x = 0, y = 0, width = 10, height = 10 }, g.win)
+  r.sanc = Geyser.Label:new({ name = n .. "sanc", x = 0, y = 0, width = 10, height = 10 }, g.win)
+  r.fs = Geyser.Label:new({ name = n .. "fs", x = 0, y = 0, width = 10, height = 10 }, g.win)
+  r.hp = Geyser.Label:new({ name = n .. "hp", x = 0, y = 0, width = 10, height = 10 }, g.win)
+  r.mp = Geyser.Label:new({ name = n .. "mp", x = 0, y = 0, width = 10, height = 10 }, g.win)
+  r.mv = Geyser.Label:new({ name = n .. "mv", x = 0, y = 0, width = 10, height = 10 }, g.win)
+  g.righe[i] = r
+  return r
+end
+
+function NebbieDash.gruppoGiraCura(lato)
+  local g = gstate()
+  local att = g.cure[lato]
+  local i = 1
+  for k, v in ipairs(NebbieDash.GRUPPO_CURE) do if v == att then i = k end end
+  g.cure[lato] = NebbieDash.GRUPPO_CURE[(i % #NebbieDash.GRUPPO_CURE) + 1]
+  NebbieDash.saveGruppoRecountPrefs()
+  NebbieDash.gruppoDisegna()
+end
+
+function NebbieDash.gruppoCambiaAuto()
+  local g = gstate()
+  local vals = NebbieDash.GRUPPO_AUTO_VALORI
+  local idx = 1
+  for i, v in ipairs(vals) do if v == g.auto then idx = i end end
+  g.auto = vals[idx % #vals + 1]
+  NebbieDash.saveGruppoRecountPrefs()
+  NebbieDash.gruppoAvviaAuto()
+  NebbieDash.gruppoDisegna()
+end
+
+function NebbieDash.gruppoAvviaAuto()
+  local g = gstate()
+  if g.timerAuto and type(killTimer) == "function" then
+    pcall(killTimer, g.timerAuto)
+    g.timerAuto = nil
+  end
+  if (g.auto or 0) > 0 then
+    g.timerAuto = tempTimer(g.auto, function()
+      if g.inGruppo and #g.membri > 1 then NebbieDash.gruppoManda(false) end
+    end, true)
+  end
+end
+
+function NebbieDash.gruppoDisegna()
+  local g = gstate()
+  if not g.win or not g.titolo then return end
+  local titolo
+  if g.inGruppo then
+    titolo = "<span style='font-size:13px; color:#cdd6f4;'><b>" .. (g.nomeGruppo or "Gruppo") .. "</b></span>"
+  else
+    titolo = "<span style='font-size:13px; color:#6c7086;'>nessun gruppo</span>"
+  end
+  pcall(function() g.titolo:echo(titolo) end)
+  if g.btnCura then
+    pcall(function()
+      g.btnCura:echo(string.format("<center><span style='font-size:12px; color:#f5c2e7;'>%s | %s</span></center>",
+        NebbieDash.GRUPPO_CURE_CORTO[g.cure.sinistro] or g.cure.sinistro,
+        NebbieDash.GRUPPO_CURE_CORTO[g.cure.destro] or g.cure.destro))
+    end)
+  end
+  if g.btnAuto then
+    pcall(function()
+      g.btnAuto:echo(string.format("<center><span style='font-size:12px; color:%s;'>auto %s</span></center>",
+        (g.auto or 0) > 0 and "#f9e2af" or "#6c7086", (g.auto or 0) > 0 and (g.auto .. "s") or "off"))
+    end)
+  end
+  local W = 460
+  pcall(function() W = g.win:get_width() or W end)
+  local h = 22
+  local wNome, wSanc = 110, 26
+  local wBarra = math.max(40, math.floor((W - 8 - wNome - 2 * wSanc - 20) / 3))
+  local giocatori, evoc = {}, {}
+  for _, m in ipairs(g.membri) do
+    if NebbieDash.gruppoEvocazione(m.nome) then evoc[#evoc + 1] = m else giocatori[#giocatori + 1] = m end
+  end
+  local mostrati = {}
+  for _, m in ipairs(giocatori) do mostrati[#mostrati + 1] = m end
+  if g.evocAperte then for _, m in ipairs(evoc) do mostrati[#mostrati + 1] = m end end
+  if not g.labEvoc and type(Geyser) == "table" and type(Geyser.Label) == "table" then
+    g.labEvoc = Geyser.Label:new({ name = "NebbieDashGruppo_evoc", x = 4, y = 0, width = 10, height = 10 }, g.win)
+    pcall(function()
+      g.labEvoc:setClickCallback(function()
+        g.evocAperte = not g.evocAperte
+        NebbieDash.saveGruppoRecountPrefs()
+        NebbieDash.gruppoDisegna()
+      end)
+    end)
+  end
+  local yEvoc = 48 + #giocatori * 26
+  if g.labEvoc then
+    if #evoc > 0 then
+      pcall(function()
+        g.labEvoc:move(4, yEvoc); g.labEvoc:resize(W - 8, h)
+        g.labEvoc:echo(string.format("<span style='font-size:12px; color:#a6adc8;'> Evocazioni (%d)</span>", #evoc))
+        g.labEvoc:show()
+      end)
+    else
+      pcall(function() g.labEvoc:hide() end)
+    end
+  end
+  for i = 1, math.max(#mostrati, #(g.righe or {})) do
+    local m = mostrati[i]
+    local r = (m or (g.righe and g.righe[i])) and rigaGruppo(i)
+    if m and r then
+      local y = 48 + (i - 1) * 26 + (i > #giocatori and 26 or 0)
+      local x = 4
+      local io_ = NebbieDash.gruppoEIo(m.nome)
+      local vecchio = (not io_) and m.t and (os.time() - m.t > 90)
+      local hp, hpTxt = m.hp, nil
+      if not io_ and m.hpStima then hp, hpTxt = m.hpStima, "HP ~" .. m.hpStima .. "%" end
+      local nomeS = m.bersaglio or m.nome
+      pcall(function()
+        r.nome:move(x, y); r.nome:resize(wNome, h)
+        r.nome:echo(string.format("<span style='font-size:13px; color:%s;'>%s<b>%s</b></span>",
+          io_ and "#89dceb" or "#cdd6f4", m.capo and "* " or "", nomeS))
+        r.nome:show()
+      end)
+      x = x + wNome + 4
+      local colS = ({ on = "#eef1f8", scade = "#f9e2af", forse = "#9399b2" })[m.sanc or ""] or "#585b70"
+      pcall(function()
+        r.sanc:move(x, y); r.sanc:resize(wSanc, h)
+        r.sanc:setStyleSheet(BOTTONE)
+        r.sanc:echo(string.format("<center><span style='font-size:13px; color:%s;'><b>%s</b></span></center>",
+          colS, m.sanc == "forse" and "S?" or "S"))
+        r.sanc:setClickCallback(function() NebbieDash.gruppoCast("sanctuary", nomeS) end)
+        r.sanc:show()
+      end)
+      x = x + wSanc + 4
+      local colF = ({ on = "#fab387", scade = "#f9e2af", forse = "#9399b2" })[m.fs or ""] or "#585b70"
+      pcall(function()
+        r.fs:move(x, y); r.fs:resize(wSanc, h)
+        r.fs:setStyleSheet(BOTTONE)
+        r.fs:echo(string.format("<center><span style='font-size:13px; color:%s;'><b>%s</b></span></center>",
+          colF, m.fs == "forse" and "F?" or "F"))
+        r.fs:setClickCallback(function()
+          if NebbieDash.gruppoEIo(nomeS) then NebbieDash.gruppoCast("fireshield")
+          else cecho("<orange>[NebbieDash] Gruppo: il fireshield si lancia solo su se stessi.\n") end
+        end)
+        r.fs:show()
+      end)
+      x = x + wSanc + 4
+      local function barra(lab, val, col, testo, fn)
+        pcall(function()
+          lab:move(x, y); lab:resize(wBarra, h)
+          lab:setStyleSheet(stileBarra(col, val, vecchio))
+          lab:echo(string.format("<center><span style='font-size:12px; color:%s;'><b>%s</b></span></center>",
+            vecchio and "#7f849c" or "#ffffff", testo))
+          if fn then lab:setClickCallback(fn) else lab:setClickCallback(function() end) end
+          lab:show()
+        end)
+        x = x + wBarra + 4
+      end
+      hpTxt = hpTxt or ("HP " .. (hp or "?") .. "%")
+      barra(r.hp, hp or 0, coloreHP(hp or 0), hpTxt, function(ev)
+        local spell = (type(ev) == "table" and ev.button == "RightButton") and g.cure.destro or g.cure.sinistro
+        NebbieDash.gruppoCast(spell, nomeS)
+      end)
+      barra(r.mp, m.mp or 0, "#1e66f5", "MANA " .. (m.mp or "?") .. "%", nil)
+      barra(r.mv, m.mv or 0, "#179299", "MV " .. (m.mv or "?") .. "%", function()
+        NebbieDash.gruppoCast("second wind", nomeS)
+      end)
+    elseif r then
+      for _, k in ipairs({ "nome", "sanc", "fs", "hp", "mp", "mv" }) do
+        pcall(function() r[k]:hide() end)
+      end
+    end
+  end
+end
+
+function NebbieDash.gruppoMostra(avvisa)
+  if not NebbieDash.gruppoCrea() then
+    cecho("<orange>[NebbieDash] Gruppo: finestra non disponibile (manca Adjustable/UserWindow).\n")
+    return
+  end
+  local g = gstate()
+  pcall(function() g.win:show() end)
+  g.visibile = true
+  NebbieDash.gruppoDisegna()
+  if avvisa then
+    cecho("<grey>[NebbieDash] Finestra gruppo aperta. <yellow>ngruppo off<grey> per nasconderla.\n")
+  end
+end
+
+function NebbieDash.gruppoNascondi()
+  local g = gstate()
+  if g.win then pcall(function() g.win:hide() end) end
+  g.visibile = false
+end
+
+function NebbieDash.gruppoToggle()
+  local g = gstate()
+  if g.win and g.visibile then NebbieDash.gruppoNascondi() else NebbieDash.gruppoMostra(false) end
+end
+
+function NebbieDash.cmdGruppo(argStr)
+  argStr = (argStr or ""):match("^%s*(.-)%s*$") or ""
+  local mode = (argStr:match("^(%S+)") or ""):lower()
+  if mode == "" then
+    NebbieDash.gruppoToggle()
+    return
+  end
+  if mode == "off" or mode == "hide" then
+    NebbieDash.gruppoNascondi()
+    cecho("<grey>[NebbieDash] Finestra gruppo nascosta.\n")
+    return
+  end
+  if mode == "refresh" or mode == "group" then
+    NebbieDash.gruppoManda(false, true)
+    return
+  end
+  if mode == "auto" then
+    NebbieDash.gruppoCambiaAuto()
+    local g = gstate()
+    cecho("<green>[NebbieDash] Gruppo auto: " .. ((g.auto or 0) > 0 and (g.auto .. "s") or "off") .. "\n")
+    return
+  end
+  if mode == "help" then
+    cecho("<green>[NebbieDash] ngruppo -- finestra gruppo\n")
+    cecho("<grey>  ngruppo            apri/chiudi\n")
+    cecho("<grey>  ngruppo off        nascondi\n")
+    cecho("<grey>  ngruppo refresh    manda group (senza mostrarlo)\n")
+    cecho("<grey>  ngruppo auto       ciclo spento / 30s / 15s\n")
+    cecho("<grey>  Ctrl+Shift+G       apri/chiudi\n")
+    cecho("<grey>  Clic S = sanctuary, HP sx/dx = cure, MV = second wind, F = fireshield (tu).\n")
+    cecho("<grey>  Serve set pwp all per le stime HP con Recount.\n")
+    return
+  end
+  NebbieDash.gruppoMostra(false)
+end
+
+-- ---------------------------------------------------------------------------
+-- Recount
+-- ---------------------------------------------------------------------------
+local function nuovoRecount()
+  return { danni = {}, subiti = {}, cure = {}, curati = {}, inizio = nil, fine = nil, durata = 0 }
+end
+
+function NebbieDash.recountIo()
+  return NebbieDash.gruppoIo() or "Tu"
+end
+
+function NebbieDash.recountCompagni()
+  local out = {}
+  local io = NebbieDash.recountIo()
+  for _, m in ipairs(gstate().membri) do
+    if m.nome and m.nome ~= io then
+      out[#out + 1] = { nome = m.nome, evoc = NebbieDash.gruppoEvocazione(m.nome) }
+    end
+  end
+  return out
+end
+
+-- Lua 5.1 (Mudlet) non ha %f: cerca il nome come parola intera.
+local function parolaPos(hay, needle, nocase)
+  if not hay or not needle or needle == "" then return nil end
+  local h = nocase and hay:lower() or hay
+  local n = nocase and needle:lower() or needle
+  local start = 1
+  while true do
+    local i, j = h:find(n, start, true)
+    if not i then return nil end
+    local before = (i == 1) or not h:sub(i - 1, i - 1):match("[%w]")
+    local after = (j == #h) or not h:sub(j + 1, j + 1):match("[%w]")
+    if before and after then return i end
+    start = i + 1
+  end
+end
+
+function NebbieDash.recountPrimoCompagno(riga)
+  local meglio, pos
+  for _, c in ipairs(NebbieDash.recountCompagni()) do
+    local i = parolaPos(riga, c.nome, c.evoc)
+    if i and (not pos or i < pos) then meglio, pos = c.nome, i end
+  end
+  return meglio, pos
+end
+
+local RECOUNT_VERBI = {
+  Colpisci = true, Randelli = true, Perfori = true, Tagli = true, Frusti = true,
+  Artigli = true, Mordi = true, Pungi = true, Frantumi = true, Fendi = true,
+  Pugnali = true, Distruggi = true, Impatti = true, Fracassi = true, Centri = true,
+}
+local RECOUNT_APERTURE = { Dai = true, Lanci = true, Guardi = true, Scagli = true, Evochi = true }
+local RECOUNT_ARTICOLI = {
+  Il = true, Lo = true, La = true, I = true, Gli = true, Le = true, Un = true,
+  Uno = true, Una = true, Qualcuno = true, Qualcosa = true,
+}
+
+function NebbieDash.recountMia(riga)
+  local primo = riga:match("^(%a+)")
+  if primo and (RECOUNT_VERBI[primo] or RECOUNT_APERTURE[primo]) then return true end
+  local low = riga:lower()
+  return parolaPos(low, "tuo", true) or parolaPos(low, "tua", true)
+    or parolaPos(low, "tuoi", true) or parolaPos(low, "tue", true)
+end
+
+function NebbieDash.recountNomeProprio(riga)
+  local nome, verbo = riga:match("^(%u[%w]+) (%l+)%s")
+  if nome and not (RECOUNT_ARTICOLI[nome] or RECOUNT_VERBI[nome] or RECOUNT_APERTURE[nome])
+      and verbo:match("[ae]$") then
+    return nome
+  end
+  nome = riga:match(" d[ia] (%u[%w]*)")
+  if nome and not RECOUNT_ARTICOLI[nome] and #nome >= 3 then return nome end
+  return nil
+end
+
+local function recountSomma(t, chi, n) t[chi] = (t[chi] or 0) + n end
+
+local function recountEvento()
+  local r = rstate()
+  local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  if not r.sco.fine or ora - r.sco.fine > NebbieDash.RECOUNT_PAUSA then
+    r.sco = nuovoRecount()
+    r.sco.inizio = ora
+  end
+  for _, t in ipairs({ r.sco, r.ses }) do
+    if t.fine and ora - t.fine <= NebbieDash.RECOUNT_PAUSA then t.durata = t.durata + (ora - t.fine) end
+    t.inizio = t.inizio or ora
+    t.fine = ora
+  end
+end
+
+local function recountConta(campo, chi, n)
+  local r = rstate()
+  recountEvento()
+  recountSomma(r.sco[campo], chi, n)
+  recountSomma(r.ses[campo], chi, n)
+  r.sporco = true
+end
+
+function NebbieDash.recountCura(riga, n)
+  local io = NebbieDash.recountIo()
+  local chi, a
+  local t = riga:gsub("%s*%[%-?%d+%]%s*$", "")
+  if t:match("^Ti curi%.") or t:match("^Ti nutri di energia oscura") then chi, a = io, io
+  elseif t:match("^Curi (.+)%.$") then chi, a = io, t:match("^Curi (.+)%.$")
+  elseif t:match("^Rafforzi (.+) con energia oscura") then chi, a = io, t:match("^Rafforzi (.+) con energia oscura")
+  elseif t:match("^(.+) ti cura%.$") then chi, a = t:match("^(.+) ti cura%.$"), io
+  elseif t:match("^(.+) ti nutre con energia oscura") then chi, a = t:match("^(.+) ti nutre con energia oscura"), io
+  elseif t:match("^(.+) si cura%.$") then chi = t:match("^(.+) si cura%.$"); a = chi
+  elseif t:match("^(.+) si nutre di energia oscura") then chi = t:match("^(.+) si nutre di energia oscura"); a = chi
+  elseif t:match("^(.+) cura (.+)%.$") then chi, a = t:match("^(.+) cura (.+)%.$")
+  elseif t:match("^(.+) nutre (.+) con energia oscura") then chi, a = t:match("^(.+) nutre (.+) con energia oscura")
+  else return false end
+  local ok = chi == io
+  if not ok then
+    for _, c in ipairs(NebbieDash.recountCompagni()) do if c.nome == chi then ok = true break end end
+  end
+  if ok and n > 0 then
+    local r = rstate()
+    recountConta("cure", chi, n)
+    recountSomma(r.sco.curati, a, n)
+    recountSomma(r.ses.curati, a, n)
+    NebbieDash.gruppoStimaDanno(a, -n)
+  end
+  return true
+end
+
+function NebbieDash.recountSonoSolo()
+  local g = gstate()
+  if not g.tGroup then return false end
+  if g.inGruppo == false then return true end
+  return g.inGruppo and #NebbieDash.recountCompagni() == 0
+end
+
+local function recountFirma(riga)
+  local a, b = riga:lower():match("^(%S+)%s+(%S+)")
+  return a and (a .. " " .. b) or nil
+end
+
+local function recountMaggioranza(voti)
+  local meglio, n = nil, 0
+  for chi, v in pairs(voti) do
+    if v > n then meglio, n = chi, v end
+  end
+  return meglio, n
+end
+
+function NebbieDash.recountLanciatore(riga)
+  local r = rstate()
+  local f = recountFirma(riga)
+  local voti = f and r.firme[f]
+  local uc = r.ultimoCast
+  local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  if uc and ora - uc.t <= 4 then
+    if f then
+      voti = voti or {}
+      voti[uc.chi] = (voti[uc.chi] or 0) + 1
+      r.firme[f] = voti
+      local chi, n = recountMaggioranza(voti)
+      if chi ~= uc.chi and n >= 3 and n > 2 * (voti[uc.chi] or 0) then return chi end
+    end
+    return uc.chi
+  end
+  if voti then return (recountMaggioranza(voti)) end
+  return nil
+end
+
+function NebbieDash.recountOnCastLine(text)
+  text = NebbieDash.stripColors(text or "")
+  local r = rstate()
+  local ora = (type(getEpoch) == "function" and getEpoch()) or os.time()
+  if text:match("^Pronunci le parole, '") then
+    r.ultimoCast = { chi = NebbieDash.recountIo(), t = ora }
+    return
+  end
+  local n = text:match("^(.+) pronuncia le parole, '")
+  if n and (n:match("^%u%w+$") and not RECOUNT_ARTICOLI[n]) then
+    r.ultimoCast = { chi = n, t = ora }
+  end
+end
+
+function NebbieDash.recountRiga(riga, n)
+  riga = NebbieDash.stripColors(riga or "")
+  if parolaPos(riga, "cura", true) or parolaPos(riga, "curi", true) or riga:find("energia oscura") then
+    if NebbieDash.recountCura(riga, n) then return end
+  end
+  if n > 0 then
+    local chi, pos = NebbieDash.recountPrimoCompagno(riga)
+    if chi and pos == 1 then recountConta("danni", chi, n)
+    elseif NebbieDash.recountMia(riga) then recountConta("danni", NebbieDash.recountIo(), n)
+    elseif NebbieDash.recountNomeProprio(riga) then recountConta("danni", NebbieDash.recountNomeProprio(riga), n)
+    elseif chi then recountConta("danni", chi, n)
+    elseif NebbieDash.recountSonoSolo() then recountConta("danni", NebbieDash.recountIo(), n)
+    else recountConta("danni", NebbieDash.recountLanciatore(riga) or "(altro)", n) end
+  elseif n < 0 then
+    if parolaPos(riga, "ti", true) or parolaPos(riga, "tuo", true)
+        or parolaPos(riga, "tua", true) or parolaPos(riga, "tuoi", true) then
+      recountConta("subiti", NebbieDash.recountIo(), -n)
+    else
+      local chi = NebbieDash.recountPrimoCompagno(riga)
+      if chi then
+        recountConta("subiti", chi, -n)
+        NebbieDash.gruppoStimaDanno(chi, -n)
+      end
+    end
+  end
+end
+
+function NebbieDash.recountOnPwpLine()
+  local text = NebbieDash.stripColors(line or "")
+  local n = tonumber(text:match("%[(%-?%d+)%]%s*$"))
+  if n and n ~= 0 then NebbieDash.recountRiga(text, n) end
+end
+
+function NebbieDash.recountAzzera()
+  local r = rstate()
+  r.ses, r.sco = nuovoRecount(), nuovoRecount()
+  r.firme = {}
+  NebbieDash.recountMostra()
+end
+
+local function recountNum(x)
+  x = math.floor((tonumber(x) or 0) + 0.5)
+  return (tostring(x):reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", ""))
+end
+
+local function recountRighe(tab)
+  local l, tot = {}, 0
+  for chi, n in pairs(tab or {}) do l[#l + 1] = { chi = chi, n = n }; tot = tot + n end
+  table.sort(l, function(a, b) return a.n > b.n end)
+  return l, tot
+end
+
+local function recountDurata(s)
+  s = math.floor((s or 0) + 0.5)
+  if s >= 3600 then return string.format("%d:%02d:%02d", math.floor(s / 3600), math.floor((s % 3600) / 60), s % 60) end
+  return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+function NebbieDash.recountRigheReport(t, quali)
+  local out = {}
+  local durata = math.max(t.durata or 0, 1)
+  local r = rstate()
+  out[#out + 1] = string.format("[Recount] %s, combattimento %s",
+    r.ambito == "scontro" and "ultimo scontro" or "sessione", recountDurata(t.durata or 0))
+  local titoli = { danni = "DANNI", subiti = "SUBITI", cure = "CURE" }
+  local totali = {}
+  for _, campo in ipairs(quali) do
+    local l, tot = recountRighe(t[campo])
+    totali[campo] = tot
+    if #l > 0 then
+      out[#out + 1] = string.format("%s: totale %s (%s/s)", titoli[campo], recountNum(tot), recountNum(tot / durata))
+      for i, x in ipairs(l) do
+        out[#out + 1] = string.format("  %d. %s %s (%d%%) %s/s", i, x.chi, recountNum(x.n),
+          math.floor(100 * x.n / tot + 0.5), recountNum(x.n / durata))
+      end
+    end
+  end
+  if #quali > 1 then
+    out[#out + 1] = string.format("TOTALE: danni %s, subiti %s, cure %s",
+      recountNum(totali.danni or 0), recountNum(totali.subiti or 0), recountNum(totali.cure or 0))
+  end
+  return out
+end
+
+function NebbieDash.recountReport(canale, quali)
+  local r = rstate()
+  local t = r.ambito == "scontro" and r.sco or r.ses
+  if not t.inizio then
+    cecho("<orange>[NebbieDash] Recount: niente da riportare.\n")
+    return
+  end
+  local out = NebbieDash.recountRigheReport(t, quali)
+  if canale == "me" then
+    cecho("\n")
+    for _, row in ipairs(out) do cecho("<cyan>" .. row .. "\n") end
+    return
+  end
+  for i, row in ipairs(out) do
+    tempTimer((i - 1) * 0.6, function() send(canale .. " " .. row, false) end)
+  end
+end
+
+function NebbieDash.recountCrea()
+  local r = rstate()
+  if r.win then return true end
+  local win = makeContainer("NebbieDashRecount", "Recount", "62%", "22%", 420, 280)
+  if not win then return false end
+  r.win = win
+  if type(Geyser) == "table" and type(Geyser.MiniConsole) == "table" then
+    local ok, con = pcall(function()
+      return Geyser.MiniConsole:new({
+        name = "NebbieDashRecountCon", x = 4, y = 22, width = "100%-8", height = "100%-26",
+      }, win)
+    end)
+    if ok then r.con = con end
+  end
+  return true
+end
+
+function NebbieDash.recountMostra()
+  local r = rstate()
+  if not (r.win and r.visibile) then return end
+  if not r.con or type(clearWindow) ~= "function" then return end
+  local CON = "NebbieDashRecountCon"
+  clearWindow(CON)
+  local function w(t) if type(cecho) == "function" then cecho(CON, t) end end
+  w("<white>Recount<reset>  ")
+  for _, v in ipairs({ { "danni", "Danni" }, { "subiti", "Subiti" }, { "cure", "Cure" } }) do
+    if r.vista == v[1] then w("<black:white> " .. v[2] .. " <reset> ")
+    else w("<grey>[" .. v[2] .. "]<reset> ") end
+  end
+  w("  ")
+  for _, a in ipairs({ { "scontro", "Scontro" }, { "sessione", "Sessione" } }) do
+    if r.ambito == a[1] then w("<black:cyan> " .. a[2] .. " <reset> ")
+    else w("<grey>[" .. a[2] .. "]<reset> ") end
+  end
+  w("\n<grey>nrecount danni|subiti|cure|scontro|sessione|azzera|me|gt|goss\n")
+  local t = r.ambito == "scontro" and r.sco or r.ses
+  local durata = math.max(t.durata or 0, 1)
+  w(string.format("<grey>combattimento %s\n\n", t.inizio and recountDurata(t.durata or 0) or "-"))
+  local function elenco(tab, conRitmo)
+    local l, tot = recountRighe(tab)
+    if #l == 0 then w("<grey>  niente da mostrare\n"); return end
+    local max = l[1].n
+    for _, x in ipairs(l) do
+      local lung = math.max(1, math.floor(18 * x.n / max + 0.5))
+      w(string.format("%-12s %s %8s %3d%%", x.chi, string.rep("#", lung), recountNum(x.n),
+        math.floor(100 * x.n / tot + 0.5)))
+      if conRitmo and durata > 0 then w(string.format("  %s/s", recountNum(x.n / durata))) end
+      w("\n")
+    end
+    w(string.format("<grey>totale %s\n", recountNum(tot)))
+  end
+  if r.vista == "danni" then elenco(t.danni, true)
+  elseif r.vista == "subiti" then elenco(t.subiti, true)
+  else
+    w("<white>Fatte\n"); elenco(t.cure, true)
+    w("\n<white>Ricevute\n"); elenco(t.curati, false)
+  end
+  if not NebbieDash.gruppoIo() then
+    w("\n<orange>Attendi il prompt per sapere chi sei.\n")
+  end
+end
+
+function NebbieDash.recountToggle()
+  local r = rstate()
+  if not r.win then
+    if not NebbieDash.recountCrea() then
+      cecho("<orange>[NebbieDash] Recount: finestra non disponibile.\n")
+      return
+    end
+  elseif r.visibile then
+    pcall(function() r.win:hide() end)
+    r.visibile = false
+    NebbieDash.saveGruppoRecountPrefs()
+    return
+  else
+    pcall(function() r.win:show() end)
+    r.visibile = true
+  end
+  r.visibile = true
+  NebbieDash.saveGruppoRecountPrefs()
+  NebbieDash.recountMostra()
+end
+
+function NebbieDash.recountOnPrompt()
+  local r = rstate()
+  if r.visibile and r.sporco then
+    r.sporco = false
+    NebbieDash.recountMostra()
+  end
+end
+
+function NebbieDash.cmdRecount(argStr)
+  argStr = (argStr or ""):match("^%s*(.-)%s*$") or ""
+  local mode = (argStr:match("^(%S+)") or ""):lower()
+  local r = rstate()
+  if mode == "" then NebbieDash.recountToggle(); return end
+  if mode == "off" or mode == "hide" then
+    if r.win then pcall(function() r.win:hide() end) end
+    r.visibile = false
+    NebbieDash.saveGruppoRecountPrefs()
+    cecho("<grey>[NebbieDash] Recount nascosto.\n")
+    return
+  end
+  if mode == "danni" or mode == "subiti" or mode == "cure" then
+    r.vista = mode
+    NebbieDash.saveGruppoRecountPrefs()
+    if not r.visibile then NebbieDash.recountToggle() else NebbieDash.recountMostra() end
+    return
+  end
+  if mode == "scontro" or mode == "sessione" then
+    r.ambito = mode
+    NebbieDash.saveGruppoRecountPrefs()
+    if not r.visibile then NebbieDash.recountToggle() else NebbieDash.recountMostra() end
+    return
+  end
+  if mode == "azzera" or mode == "reset" then
+    NebbieDash.recountAzzera()
+    cecho("<green>[NebbieDash] Recount azzerato.\n")
+    return
+  end
+  if mode == "me" or mode == "gt" or mode == "goss" then
+    local quali = { "danni", "subiti", "cure" }
+    local extra = argStr:match("^%S+%s+(%S+)")
+    if extra == "danni" or extra == "subiti" or extra == "cure" then quali = { extra } end
+    NebbieDash.recountReport(mode, quali)
+    return
+  end
+  if mode == "help" then
+    cecho("<green>[NebbieDash] nrecount -- danni/subiti/cure del gruppo\n")
+    cecho("<grey>  Serve set pwp all. Ctrl+Shift+R apre/chiude.\n")
+    cecho("<grey>  nrecount danni|subiti|cure|scontro|sessione|azzera\n")
+    cecho("<grey>  nrecount me|gt|goss [danni|subiti|cure]\n")
+    return
+  end
+  NebbieDash.recountToggle()
+end
+
+function NebbieDash.teardownGruppoRecountTriggers()
+  for _, id in ipairs(NebbieDash._gruppoRecountTrigs or {}) do
+    if id then pcall(killTrigger, id) end
+  end
+  NebbieDash._gruppoRecountTrigs = {}
+  if NebbieDash._gruppoKeys then
+    for _, id in ipairs(NebbieDash._gruppoKeys) do
+      if id and type(killKey) == "function" then pcall(killKey, id) end
+    end
+  end
+  NebbieDash._gruppoKeys = {}
+  local g = gstate()
+  for _, k in ipairs({ "timerAuto", "timerFine", "timerRichiesta", "timerEta", "timerSanc" }) do
+    if g[k] and type(killTimer) == "function" then pcall(killTimer, g[k]); g[k] = nil end
+  end
+end
+
+function NebbieDash.installGruppoRecountTriggers()
+  NebbieDash.teardownGruppoRecountTriggers()
+  local ids = {}
+  local function add(id) if id then ids[#ids + 1] = id end end
+  add(tempTrigger("Your group", [[NebbieDash.gruppoOnHeaderLine()]]))
+  add(tempRegexTrigger("^\\s+\\S+\\s+.*HP:\\s*\\d+%", [[NebbieDash.gruppoOnMemberLine()]]))
+  add(tempTrigger("But you are a member of no group", [[NebbieDash.gruppoOnSoloLine()]]))
+  add(tempRegexTrigger("^You are now a member of \\w+'s group\\.", [[NebbieDash.gruppoOnJoinLine()]]))
+  add(tempRegexTrigger("^\\w+ is now a member of \\w+'s group\\.", [[NebbieDash.gruppoOnOtherJoinLine()]]))
+  add(tempTrigger("adventuring group!", [[NebbieDash.gruppoOnFormLine()]]))
+  add(tempTrigger("has been kicked out of", [[NebbieDash.gruppoOnKickLine()]]))
+  add(tempTrigger("smette di seguirti", [[NebbieDash.gruppoOnStopFollowLine()]]))
+  add(tempTrigger("You are no longer a member of", [[NebbieDash.gruppoOnLeaveLine()]]))
+  add(tempTrigger("Smetti di seguire ", [[NebbieDash.gruppoOnLeaveLine()]]))
+  add(tempTrigger(" is dead! R.I.P.", [[NebbieDash.gruppoOnDeathLine()]]))
+  add(tempTrigger("viene avvolto da un alone di luce Divina", [[
+    local d = (line or ""):match("^(.-) viene avvolt")
+    if d then NebbieDash.gruppoOnSancMsg(d, "on") end
+  ]]))
+  add(tempTrigger("perde di intensita", [[
+    local d = (line or ""):match("intorno al corpo di (.+) perde")
+    if d then NebbieDash.gruppoOnSancMsg(d, "scade") end
+  ]]))
+  add(tempTrigger("si spegne", [[
+    local d = (line or ""):match("che avvolgeva il corpo di (.+) si spegne")
+    if d then NebbieDash.gruppoOnSancMsg(d, "off") end
+  ]]))
+  add(tempTrigger("luce Divina che avvolgeva il corpo di", [[
+    local d = (line or ""):match("corpo di (.+) scompare")
+    if d then NebbieDash.gruppoOnSancMsg(d, "off") end
+  ]]))
+  add(tempTrigger("summons a flaming aura that surrounds", [[
+    local d = (line or ""):match("^(.-) summons a flaming")
+    if d then NebbieDash.gruppoOnFsMsg(d, "on", 20) end
+  ]]))
+  add(tempTrigger("esegue un gesto con le mani ed uno scudo di fuoco", [[
+    local d = (line or ""):match("^(.-) esegue un gesto")
+    if d then NebbieDash.gruppoOnFsMsg(d, "on") end
+  ]]))
+  add(tempTrigger("scudo di fuoco che avvolge il corpo di", [[
+    local d = (line or ""):match("corpo di (.+) diminuisce")
+    if d then NebbieDash.gruppoOnFsMsg(d, "scade") end
+  ]]))
+  add(tempTrigger("scudo infuocato che avvolgeva", [[
+    local d = (line or ""):match("avvolgeva (.+) svanisce")
+    if d then NebbieDash.gruppoOnFsMsg(d, "off") end
+  ]]))
+  add(tempTrigger("scudo di fuoco che proteggeva il corpo di", [[
+    local d = (line or ""):match("corpo di (.+) svanisce")
+    if d then NebbieDash.gruppoOnFsMsg(d, "off") end
+  ]]))
+  add(tempTrigger("scudo di fuoco che normalmente avvolge", [[
+    local d = (line or ""):match("avvolge (.+) svanisce")
+    if d then NebbieDash.gruppoOnFsMsg(d, "off") end
+  ]]))
+  add(tempTrigger("brilla di luce propria!", [[NebbieDash.gruppoOnRoomAuraLine()]]))
+  add(tempTrigger("luce fiammeggiante!", [[NebbieDash.gruppoOnRoomAuraLine()]]))
+  add(tempTrigger("rilucente aura bianca", [[NebbieDash.gruppoOnLookDescLine()]]))
+  add(tempTrigger("fiamme ardenti", [[NebbieDash.gruppoOnLookDescLine()]]))
+  add(tempTrigger("Pronunci le parole,", [[NebbieDash.gruppoOnPronuncia()]]))
+  add(tempTrigger(" pronuncia le parole,", [[NebbieDash.gruppoOnPronuncia()]]))
+  add(tempRegexTrigger("\\[%-?%d+%]%s*$", [[NebbieDash.recountOnPwpLine()]]))
+  NebbieDash._gruppoRecountTrigs = ids
+  local g = gstate()
+  g.timerEta = tempTimer(5, function()
+    if g.win and g.inGruppo and g.visibile then NebbieDash.gruppoDisegna() end
+  end, true)
+  g.timerSanc = tempTimer(2, function() NebbieDash.gruppoTickExpiry() end, true)
+  NebbieDash.gruppoAvviaAuto()
+  if type(tempKey) == "function" and mudlet and mudlet.keymodifier and mudlet.key then
+    NebbieDash._gruppoKeys = {}
+    local ok, id = pcall(tempKey, mudlet.keymodifier.Control + mudlet.keymodifier.Shift, mudlet.key.G,
+      function() NebbieDash.gruppoToggle() end)
+    if ok and id then NebbieDash._gruppoKeys[#NebbieDash._gruppoKeys + 1] = id end
+    ok, id = pcall(tempKey, mudlet.keymodifier.Control + mudlet.keymodifier.Shift, mudlet.key.R,
+      function() NebbieDash.recountToggle() end)
+    if ok and id then NebbieDash._gruppoKeys[#NebbieDash._gruppoKeys + 1] = id end
+  end
+  if rstate().aperta then
+    tempTimer(0.5, function()
+      if not rstate().visibile then NebbieDash.recountToggle() end
+    end)
+  end
 end

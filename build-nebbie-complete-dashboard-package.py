@@ -69,6 +69,9 @@ profilo Mudlet, più personaggi, cambio automatico rilevato dal prompt).
 - Numero di riga tra parentesi quadre nel pannello equip, come nel testo di
   `eq` sul gioco (non e' pero' il numero di slot del gioco, solo la
   posizione nella nostra lista — vedi `nhelp`/`neq`).
+- **Gruppo + Recount** (`ngruppo` / `nrecount`): finestra compagni con clic
+  sanctuary/cure/second wind (prefisso `nclass`); recount danni con `set pwp all`.
+  Group automatico in silenzio come negli script di Pino.
 - **Loot + split automatico**: alla fine di ogni combattimento a cui hai
   partecipato, prende da solo le monete dal cadavere (normale o "pile of
   bones", `nloot` anche a mano) e, se sei in gruppo, divide l'importo con
@@ -198,6 +201,10 @@ ALIASES = [
     ("nebbie-dash-autosplit", "^nautosplit (.+)$", "NebbieDash.cmdSetAutoSplit(matches[2])"),
     ("nebbie-dash-groupfollow", "^ngroupfollow$", "NebbieDash.cmdGroupFollow(\"\")"),
     ("nebbie-dash-groupfollow-args", "^ngroupfollow (.+)$", "NebbieDash.cmdGroupFollow(matches[2])"),
+    ("nebbie-dash-gruppo", "^ngruppo$", "NebbieDash.cmdGruppo(\"\")"),
+    ("nebbie-dash-gruppo-args", "^ngruppo (.+)$", "NebbieDash.cmdGruppo(matches[2])"),
+    ("nebbie-dash-recount", "^nrecount$", "NebbieDash.cmdRecount(\"\")"),
+    ("nebbie-dash-recount-args", "^nrecount (.+)$", "NebbieDash.cmdRecount(matches[2])"),
     # Anche rimontati a runtime (installSigilliAliases) se Mudlet non crea
     # i nuovi Alias XML dopo npackageupdate.
     ("nebbie-dash-sigilli", "^nsigilli\\s*$", "NebbieDash.cmdSigilliGt(\"\")"),

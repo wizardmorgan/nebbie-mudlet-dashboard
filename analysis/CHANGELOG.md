@@ -1,5 +1,20 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.60 — 2026-12-24
+
+- **Gruppo** (`ngruppo`, Ctrl+Shift+G): finestra compagni con HP/MANA/MV,
+  sanctuary e fireshield. Clic: sanctuary, cure (sx/dx), second wind;
+  fireshield solo sulla tua riga. I cast usano `nclass` (cast/recall/mind).
+  Identita' dal prompt (`currentChar`), senza click sul nome.
+- **Group automatico** come negli script di Pino: in silenzio quando qualcuno
+  entra/esce, dopo un morto / fine fight, e ogni 15/30s se attivi auto.
+  Le righe nascoste aggiornano comunque autosplit e group follow.
+- **Recount** (`nrecount`, Ctrl+Shift+R): danni, subiti e cure per scontro e
+  sessione. Serve `set pwp all`. Report `[me]` / `[gt]` / `[goss]`.
+  Con Gruppo, le barre HP si stimano tra un `group` e l'altro.
+- Non tenere gli script standalone di Gruppo/Recount insieme al package:
+  doppi trigger e doppio `group`.
+
 ## 1.16.59 — 2026-12-14
 
 - **ncfgsync spell-shortcuts**: l'export non perdeva piu' il `!` dei grezzi;

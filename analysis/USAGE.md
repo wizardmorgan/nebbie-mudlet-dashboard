@@ -154,7 +154,9 @@ quando si aggiunge un alias.
 | `nautosplit <on\|off>` | Split automatico col gruppo dopo loot (default on). |
 | `ngoldalert [on\|off\|status]` | Allarme se `G:` scende senza spesa volontaria. |
 | `ngroupfollow [on\|off\|status\|refresh]` | Segui il capo (`Head of group`) in portal/pool. |
+| `ngruppo [off\|refresh\|auto\|help]` | Finestra gruppo (Ctrl+Shift+G). |
 | `nloot` | Prende monete dal cadavere (`corp` / `pile`). |
+| `nrecount [danni\|subiti\|cure\|me\|gt\|goss]` | Recount gruppo (Ctrl+Shift+R; `set pwp all`). |
 | `nsigilli [on\|off\|status\|set …]` | `gt` automatico su `I sigilli cedono su ogni cumulo`. |
 | `nsplit <n>` | Split manuale col gruppo. |
 
@@ -540,6 +542,25 @@ Quando il capo entra in un portale o in una piscina, il client invia da solo:
 
 Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autosplit che
 gia' lo manda) cosi' il capo viene memorizzato.
+
+
+## Gruppo e Recount — da 1.16.60
+
+Finestre floating per il gruppo e per i danni. Nel MUD: `set pwp all`
+(necessario a Recount e alle stime HP). Non usare insieme gli script
+standalone di Pino: si pesterebbero i piedi.
+
+```
+ngruppo                 # apri/chiudi (anche Ctrl+Shift+G)
+ngruppo refresh         # group in silenzio
+ngruppo auto            # spento / 30s / 15s
+nrecount                # apri/chiudi (anche Ctrl+Shift+R)
+nrecount gt             # report scontro/sessione in gruppo
+```
+
+I clic sulla finestra Gruppo lanciano spell col prefisso `nclass`
+(`cast` / `recall` / `mind`). Il `group` automatico segue gli script
+originali: join/leave, morto, fine fight, timer auto.
 
 ## Sigilli → gt — da 1.16.49
 
