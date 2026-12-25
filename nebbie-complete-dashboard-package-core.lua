@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.60"
+local PKG_VER = "1.16.61"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -7847,7 +7847,7 @@ NebbieDash.HELP_TEXT = {
   { "ngoldalert [on|off|status]", "Allarme se G: scende senza spesa volontaria." },
   { "ngroupcmd …", "Comando di gruppo (vedi USAGE)." },
   { "ngroupfollow [on|off|status|refresh]", "Segui il capo (Head of group) in portal/pool." },
-  { "ngruppo [off|refresh|auto|help]", "Finestra gruppo (Ctrl+Shift+G): HP, sanc, cure." },
+  { "ngruppo [off|refresh|auto|help]", "Finestra gruppo (Ctrl+Shift+G): HP, sanc, cure. Auto fino a 5s." },
   { "nloot", "Prende monete dal cadavere (corp / pile of bones)." },
   { "nrecount [danni|subiti|cure|me|gt|goss]", "Recount danni/cure gruppo (Ctrl+Shift+R; serve set pwp all)." },
   { "nsigilli [on|off|status|set …]", "gt automatico su \"I sigilli cedono su ogni cumulo\"." },
@@ -16576,7 +16576,7 @@ end
 -- Fonte: script di Pino (Gruppo 24/12/26b, Recount 23/12/26g) e server
 -- NebbieArcane/Server develop: set pwp all, group, prompt S/s F/f.
 -- Identita': NebbieDash.currentChar. Cast: nclass (cast/recall/mind).
--- Group automatico come Pino: join/leave, morto, fine fight, auto 15/30s.
+-- Group automatico come Pino: join/leave, morto, fine fight, auto 30/15/5s.
 
 NebbieDash = NebbieDash or {}
 
@@ -16585,7 +16585,7 @@ NebbieDash.GRUPPO_CURE_CORTO = {
   heal = "heal", ["minor heal"] = "minor", ["cure critic"] = "critic",
   ["cure serious"] = "serious", ["cure light"] = "light",
 }
-NebbieDash.GRUPPO_AUTO_VALORI = { 0, 30, 15 }
+NebbieDash.GRUPPO_AUTO_VALORI = { 0, 30, 15, 5 }
 NebbieDash.GRUPPO_TICK = 75
 NebbieDash.RECOUNT_PAUSA = 15
 
@@ -16639,6 +16639,40 @@ end
 --   "    GreenBlade                      HP:80% MANA:70% MV:60%"
 --   "    vrock                       (O) HP:80% MANA:10% MV:10%"
 -- HP %2.0f puo' avere uno spazio: "HP: 9%".
+function NebbieDash.gruppoRigaPulita(text)
+  text = NebbieDash.stripColors(text or "")
+  return text:match("^%s*(.-)%s*$") or ""
+end
+
+-- Larghezza utile: le barre devono restare dentro il box anche se get_width
+-- include bordo e titolo di Adjustable.Container.
+function NebbieDash.gruppoMisure(W)
+  W = tonumber(W) or 460
+  local x0, wNome, wSanc, gap = 4, 110, 26, 4
+  local limite = math.max(180, W - 6)
+  local function fineDi(nome, barra)
+    return x0 + nome + gap + wSanc + gap + wSanc + gap + 3 * barra + 2 * gap
+  end
+  local fisso = x0 + wNome + gap + wSanc + gap + wSanc + gap
+  local wBarra = math.floor((limite - fisso - 2 * gap) / 3)
+  if wBarra < 40 then
+    wNome = math.max(70, wNome - (40 - math.max(wBarra, 0)))
+    fisso = x0 + wNome + gap + wSanc + gap + wSanc + gap
+    wBarra = math.floor((limite - fisso - 2 * gap) / 3)
+  end
+  wBarra = math.max(24, wBarra)
+  while fineDi(wNome, wBarra) > limite and wBarra > 24 do
+    wBarra = wBarra - 1
+  end
+  while fineDi(wNome, wBarra) > limite and wNome > 56 do
+    wNome = wNome - 1
+  end
+  return {
+    W = W, x0 = x0, wNome = wNome, wSanc = wSanc, wBarra = wBarra, gap = gap,
+    fine = fineDi(wNome, wBarra), limite = limite,
+  }
+end
+
 function NebbieDash.parseGroupMemberLine(text)
   text = NebbieDash.stripColors(text or "")
   local name, flags, hp, mp, mv = text:match(
@@ -16963,6 +16997,9 @@ function NebbieDash.gruppoOnMemberLine()
   local g = gstate()
   if not g.nuovi then return end
   local text = line or (type(getCurrentLine) == "function" and getCurrentLine()) or ""
+  -- Le righe group del server iniziano con $c0014: il trigger non puo'
+  -- ancorarsi agli spazi iniziali, il parse invece toglie i colori.
+  if not NebbieDash.stripColors(text):find("HP:", 1, true) then return end
   local parsed = NebbieDash.parseGroupMemberLine(text)
   if not parsed then return end
   notifyDashGroupLine(text)
@@ -17044,21 +17081,21 @@ end
 
 function NebbieDash.gruppoOnSancMsg(desc, stato)
   if not gstate().inGruppo then return end
-  desc = (desc or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  desc = NebbieDash.gruppoRigaPulita(desc)
   local m = trovaMembro(desc, stato)
   if m and not NebbieDash.gruppoEIo(m.nome) then cambiaEff(m, "sanc", stato, true) end
 end
 
 function NebbieDash.gruppoOnFsMsg(desc, stato, durata)
   if not gstate().inGruppo then return end
-  desc = (desc or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  desc = NebbieDash.gruppoRigaPulita(desc)
   local m = trovaMembro(desc, stato, "fs")
   if m and not NebbieDash.gruppoEIo(m.nome) then cambiaEff(m, "fs", stato, true, durata) end
 end
 
 function NebbieDash.gruppoOnRoomAuraLine()
   if not gstate().inGruppo then return end
-  local text = NebbieDash.stripColors(line or "")
+  local text = NebbieDash.gruppoRigaPulita(line or "")
   local desc = text:match("^(.+) brilla di luce propria!")
   if desc then
     local m = perParola(desc)
@@ -17076,21 +17113,60 @@ function NebbieDash.gruppoOnRoomAuraLine()
   end
 end
 
+local function lookNomeOk(chi, nome)
+  chi = tostring(chi or ""):lower()
+  nome = tostring(nome or ""):lower()
+  if chi == "" or nome == "" then return false end
+  return chi == nome or chi:sub(-#nome - 1) == ("." .. nome) or chi:sub(-#nome - 1) == (" " .. nome)
+    or chi:find(nome, 1, true) == 1
+end
+
 function NebbieDash.gruppoOnLookDescLine()
   local g = gstate()
   local look = g.guardo
   if not look or os.time() - look.t > 10 then return end
-  local text = NebbieDash.stripColors(line or "")
-  local chi = text:match("^(.+?) e' ")
-  if not chi then return end
-  chi = chi:lower()
-  local nome = look.prefisso:lower()
-  if chi ~= nome and chi:sub(-#nome - 1) ~= ("." .. nome) and chi:sub(-#nome - 1) ~= (" " .. nome) then
-    return
+  local text = NebbieDash.gruppoRigaPulita(line or "")
+  local chi = text:match("^(%S+)")
+  if not lookNomeOk(chi, look.prefisso) and not lookNomeOk(chi, look.m and look.m.nome) then
+    -- La riga affect usa $n: se il nome non e' in testa, basta che ci sia.
+    local low = text:lower()
+    if not low:find(look.prefisso:lower(), 1, true) then return end
   end
   look.righe = look.righe + 1
-  if text:find("rilucente aura bianca", 1, true) then look.aura = true end
-  if text:find("da fiamme ardenti", 1, true) then look.fuoco = true end
+  if text:find("aura bianca", 1, true) then look.aura = true end
+  if text:find("fiamme ardenti", 1, true) then look.fuoco = true end
+end
+
+-- Righe stanza/look/cast: i $c del server spezzano le frasi, quindi il
+-- trigger e' corto e il riconoscimento avviene dopo stripColors.
+function NebbieDash.gruppoOnAffectLine()
+  local text = NebbieDash.gruppoRigaPulita(line or (type(getCurrentLine) == "function" and getCurrentLine()) or "")
+  if text == "" then return end
+  if gstate().guardo then NebbieDash.gruppoOnLookDescLine() end
+  if text:find("brilla di luce propria!", 1, true) or text:find("luce fiammeggiante!", 1, true) then
+    line = text
+    NebbieDash.gruppoOnRoomAuraLine()
+  end
+  local desc = text:match("^(.-) viene avvolt[oa] da un alone di luce Divina")
+  if desc then NebbieDash.gruppoOnSancMsg(desc, "on"); return end
+  desc = text:match("intorno al corpo di (.-) perde di intensita")
+  if desc then NebbieDash.gruppoOnSancMsg(desc, "scade"); return end
+  desc = text:match("che avvolgeva il corpo di (.-) si spegne")
+  if desc then NebbieDash.gruppoOnSancMsg(desc, "off"); return end
+  desc = text:match("corpo di (.-) scompare")
+  if desc and text:find("luce Divina", 1, true) then NebbieDash.gruppoOnSancMsg(desc, "off"); return end
+  desc = text:match("^(.-) summons a flaming aura that surrounds")
+  if desc then NebbieDash.gruppoOnFsMsg(desc, "on", 20); return end
+  desc = text:match("^(.-) esegue un gesto con le mani ed uno scudo di fuoco")
+  if desc then NebbieDash.gruppoOnFsMsg(desc, "on"); return end
+  desc = text:match("corpo di (.-) diminuisce")
+  if desc and text:find("scudo di fuoco", 1, true) then NebbieDash.gruppoOnFsMsg(desc, "scade"); return end
+  desc = text:match("avvolgeva (.-) svanisce")
+  if desc and text:find("infuocato", 1, true) then NebbieDash.gruppoOnFsMsg(desc, "off"); return end
+  desc = text:match("corpo di (.-) svanisce")
+  if desc and text:find("scudo di fuoco", 1, true) then NebbieDash.gruppoOnFsMsg(desc, "off"); return end
+  desc = text:match("normalmente avvolge (.-) svanisce")
+  if desc then NebbieDash.gruppoOnFsMsg(desc, "off") end
 end
 
 function NebbieDash.gruppoOnPrompt(parsed)
@@ -17145,10 +17221,10 @@ function NebbieDash.gruppoOnSend(_, cmd)
     or c:match("^%s*m%a*%s+'sanc[^']*'%s+(%S+)")
     or c:match("^%s*m%a*%s+sanc%a*%s+(%S+)")
   if chi then gstate().ultimoSanc = { chi = chi, t = os.time() } end
-  local lookChi = c:match("^%s*l%a*%s+(%S+)%s*$")
+  local lookChi = c:match("^%s*l%a*%s+(%S+)%s*$") or c:match("^%s*guard%a*%s+(%S+)%s*$")
   if lookChi and gstate().inGruppo then
     local w = c:match("^%s*(%a+)")
-    if w and ("look"):find("^" .. w) then
+    if w and (("look"):find("^" .. w) or ("guarda"):find("^" .. w)) then
       local bersaglio, abbr, nAbbr = nil, nil, 0
       for _, x in ipairs(gstate().membri) do
         local b, n = (x.bersaglio or x.nome):lower(), x.nome:lower()
@@ -17254,10 +17330,12 @@ function NebbieDash.gruppoCrea()
   if not win then return false end
   g.win, g.backend = win, backend
   if type(Geyser) ~= "table" or type(Geyser.Label) ~= "table" then return true end
-  g.titolo = Geyser.Label:new({ name = "NebbieDashGruppo_titolo", x = 4, y = 22, width = "-250px", height = 22 }, win)
-  g.btnCura = Geyser.Label:new({ name = "NebbieDashGruppo_cura", x = "-244px", y = 22, width = 96, height = 22 }, win)
-  g.btnAgg = Geyser.Label:new({ name = "NebbieDashGruppo_agg", x = "-144px", y = 22, width = 70, height = 22 }, win)
-  g.btnAuto = Geyser.Label:new({ name = "NebbieDashGruppo_auto", x = "-70px", y = 22, width = 66, height = 22 }, win)
+  local yBtn = (backend == "adjustable") and 26 or 4
+  g.yBtn = yBtn
+  g.titolo = Geyser.Label:new({ name = "NebbieDashGruppo_titolo", x = 4, y = yBtn, width = "-268px", height = 22 }, win)
+  g.btnCura = Geyser.Label:new({ name = "NebbieDashGruppo_cura", x = "-262px", y = yBtn, width = 118, height = 22 }, win)
+  g.btnAgg = Geyser.Label:new({ name = "NebbieDashGruppo_agg", x = "-140px", y = yBtn, width = 70, height = 22 }, win)
+  g.btnAuto = Geyser.Label:new({ name = "NebbieDashGruppo_auto", x = "-66px", y = yBtn, width = 62, height = 22 }, win)
   pcall(function() g.btnCura:setStyleSheet(BOTTONE) end)
   pcall(function() g.btnAgg:setStyleSheet(BOTTONE) end)
   pcall(function() g.btnAuto:setStyleSheet(BOTTONE) end)
@@ -17267,13 +17345,14 @@ function NebbieDash.gruppoCrea()
     end)
   end)
   pcall(function()
-    g.btnAgg:setClickCallback(function()
-      g.inAttesa = nil
-      NebbieDash.gruppoManda(false, true)
-    end)
+    g.btnAgg:setClickCallback(function() NebbieDash.gruppoAggiorna() end)
   end)
   pcall(function() g.btnAuto:setClickCallback(function() NebbieDash.gruppoCambiaAuto() end) end)
   pcall(function() g.btnAgg:echo("<center><span style='font-size:12px; color:#a6e3a1;'>aggiorna</span></center>") end)
+  pcall(function()
+    g.btnAgg:setToolTip("Rilegge il gruppo adesso, senza mostrare le righe di group.")
+    g.btnAuto:setToolTip("Rilegge il gruppo da solo: spento, ogni 30s, ogni 15s, ogni 5s.")
+  end)
   g.righe = {}
   return true
 end
@@ -17316,6 +17395,13 @@ function NebbieDash.gruppoCambiaAuto()
   NebbieDash.gruppoDisegna()
 end
 
+function NebbieDash.gruppoAggiorna()
+  local g = gstate()
+  g.inAttesa = nil
+  NebbieDash.gruppoManda(false, true)
+  cecho("<grey>[NebbieDash] Gruppo: rileggo i compagni.\n")
+end
+
 function NebbieDash.gruppoAvviaAuto()
   local g = gstate()
   if g.timerAuto and type(killTimer) == "function" then
@@ -17341,9 +17427,12 @@ function NebbieDash.gruppoDisegna()
   pcall(function() g.titolo:echo(titolo) end)
   if g.btnCura then
     pcall(function()
-      g.btnCura:echo(string.format("<center><span style='font-size:12px; color:#f5c2e7;'>%s | %s</span></center>",
+      g.btnCura:echo(string.format("<center><span style='font-size:11px; color:#f5c2e7;'>sx %s | dx %s</span></center>",
         NebbieDash.GRUPPO_CURE_CORTO[g.cure.sinistro] or g.cure.sinistro,
         NebbieDash.GRUPPO_CURE_CORTO[g.cure.destro] or g.cure.destro))
+      g.btnCura:setToolTip("Clic sulla barra HP di un compagno: sinistro = "
+        .. tostring(g.cure.sinistro) .. ", destro = " .. tostring(g.cure.destro)
+        .. ".\nQui: clic sinistro cambia la cura sinistra, clic destro quella destra.")
     end)
   end
   if g.btnAuto then
@@ -17354,9 +17443,11 @@ function NebbieDash.gruppoDisegna()
   end
   local W = 460
   pcall(function() W = g.win:get_width() or W end)
+  if g.backend == "adjustable" then W = math.max(220, W - 12) end
+  local misure = NebbieDash.gruppoMisure(W)
   local h = 22
-  local wNome, wSanc = 110, 26
-  local wBarra = math.max(40, math.floor((W - 8 - wNome - 2 * wSanc - 20) / 3))
+  local wNome, wSanc, wBarra = misure.wNome, misure.wSanc, misure.wBarra
+  local y0 = (g.yBtn or 22) + 26
   local giocatori, evoc = {}, {}
   for _, m in ipairs(g.membri) do
     if NebbieDash.gruppoEvocazione(m.nome) then evoc[#evoc + 1] = m else giocatori[#giocatori + 1] = m end
@@ -17374,7 +17465,7 @@ function NebbieDash.gruppoDisegna()
       end)
     end)
   end
-  local yEvoc = 48 + #giocatori * 26
+  local yEvoc = y0 + #giocatori * 26
   if g.labEvoc then
     if #evoc > 0 then
       pcall(function()
@@ -17390,7 +17481,7 @@ function NebbieDash.gruppoDisegna()
     local m = mostrati[i]
     local r = (m or (g.righe and g.righe[i])) and rigaGruppo(i)
     if m and r then
-      local y = 48 + (i - 1) * 26 + (i > #giocatori and 26 or 0)
+      local y = y0 + (i - 1) * 26 + (i > #giocatori and 26 or 0)
       local x = 4
       local io_ = NebbieDash.gruppoEIo(m.nome)
       local vecchio = (not io_) and m.t and (os.time() - m.t > 90)
@@ -17447,11 +17538,22 @@ function NebbieDash.gruppoDisegna()
       barra(r.mv, m.mv or 0, "#179299", "MV " .. (m.mv or "?") .. "%", function()
         NebbieDash.gruppoCast("second wind", nomeS)
       end)
+      pcall(function()
+        r.hp:setToolTip("Sinistro: " .. tostring(g.cure.sinistro) .. " su " .. nomeS
+          .. "\nDestro: " .. tostring(g.cure.destro) .. " su " .. nomeS)
+      end)
     elseif r then
       for _, k in ipairs({ "nome", "sanc", "fs", "hp", "mp", "mv" }) do
         pcall(function() r[k]:hide() end)
       end
     end
+  end
+  local righeN = math.max(1, #mostrati + ((#evoc > 0) and 1 or 0))
+  local serveH = y0 + righeN * 26 + 10
+  local oraH = nil
+  pcall(function() oraH = g.win:get_height() end)
+  if type(g.win.resize) == "function" and (not oraH or oraH < serveH) then
+    pcall(function() g.win:resize(g.win:get_width(), serveH) end)
   end
 end
 
@@ -17493,7 +17595,7 @@ function NebbieDash.cmdGruppo(argStr)
     return
   end
   if mode == "refresh" or mode == "group" then
-    NebbieDash.gruppoManda(false, true)
+    NebbieDash.gruppoAggiorna()
     return
   end
   if mode == "auto" then
@@ -17507,7 +17609,7 @@ function NebbieDash.cmdGruppo(argStr)
     cecho("<grey>  ngruppo            apri/chiudi\n")
     cecho("<grey>  ngruppo off        nascondi\n")
     cecho("<grey>  ngruppo refresh    manda group (senza mostrarlo)\n")
-    cecho("<grey>  ngruppo auto       ciclo spento / 30s / 15s\n")
+    cecho("<grey>  ngruppo auto       ciclo spento / 30s / 15s / 5s\n")
     cecho("<grey>  Ctrl+Shift+G       apri/chiudi\n")
     cecho("<grey>  Clic S = sanctuary, HP sx/dx = cure, MV = second wind, F = fireshield (tu).\n")
     cecho("<grey>  Serve set pwp all per le stime HP con Recount.\n")
@@ -17960,7 +18062,7 @@ function NebbieDash.installGruppoRecountTriggers()
   local ids = {}
   local function add(id) if id then ids[#ids + 1] = id end end
   add(tempTrigger("Your group", [[NebbieDash.gruppoOnHeaderLine()]]))
-  add(tempRegexTrigger("^\\s+\\S+\\s+.*HP:\\s*\\d+%", [[NebbieDash.gruppoOnMemberLine()]]))
+  add(tempTrigger("HP:", [[NebbieDash.gruppoOnMemberLine()]]))
   add(tempTrigger("But you are a member of no group", [[NebbieDash.gruppoOnSoloLine()]]))
   add(tempRegexTrigger("^You are now a member of \\w+'s group\\.", [[NebbieDash.gruppoOnJoinLine()]]))
   add(tempRegexTrigger("^\\w+ is now a member of \\w+'s group\\.", [[NebbieDash.gruppoOnOtherJoinLine()]]))
@@ -17970,50 +18072,23 @@ function NebbieDash.installGruppoRecountTriggers()
   add(tempTrigger("You are no longer a member of", [[NebbieDash.gruppoOnLeaveLine()]]))
   add(tempTrigger("Smetti di seguire ", [[NebbieDash.gruppoOnLeaveLine()]]))
   add(tempTrigger(" is dead! R.I.P.", [[NebbieDash.gruppoOnDeathLine()]]))
-  add(tempTrigger("viene avvolto da un alone di luce Divina", [[
-    local d = (line or ""):match("^(.-) viene avvolt")
-    if d then NebbieDash.gruppoOnSancMsg(d, "on") end
-  ]]))
-  add(tempTrigger("perde di intensita", [[
-    local d = (line or ""):match("intorno al corpo di (.+) perde")
-    if d then NebbieDash.gruppoOnSancMsg(d, "scade") end
-  ]]))
-  add(tempTrigger("si spegne", [[
-    local d = (line or ""):match("che avvolgeva il corpo di (.+) si spegne")
-    if d then NebbieDash.gruppoOnSancMsg(d, "off") end
-  ]]))
-  add(tempTrigger("luce Divina che avvolgeva il corpo di", [[
-    local d = (line or ""):match("corpo di (.+) scompare")
-    if d then NebbieDash.gruppoOnSancMsg(d, "off") end
-  ]]))
-  add(tempTrigger("summons a flaming aura that surrounds", [[
-    local d = (line or ""):match("^(.-) summons a flaming")
-    if d then NebbieDash.gruppoOnFsMsg(d, "on", 20) end
-  ]]))
-  add(tempTrigger("esegue un gesto con le mani ed uno scudo di fuoco", [[
-    local d = (line or ""):match("^(.-) esegue un gesto")
-    if d then NebbieDash.gruppoOnFsMsg(d, "on") end
-  ]]))
-  add(tempTrigger("scudo di fuoco che avvolge il corpo di", [[
-    local d = (line or ""):match("corpo di (.+) diminuisce")
-    if d then NebbieDash.gruppoOnFsMsg(d, "scade") end
-  ]]))
-  add(tempTrigger("scudo infuocato che avvolgeva", [[
-    local d = (line or ""):match("avvolgeva (.+) svanisce")
-    if d then NebbieDash.gruppoOnFsMsg(d, "off") end
-  ]]))
-  add(tempTrigger("scudo di fuoco che proteggeva il corpo di", [[
-    local d = (line or ""):match("corpo di (.+) svanisce")
-    if d then NebbieDash.gruppoOnFsMsg(d, "off") end
-  ]]))
-  add(tempTrigger("scudo di fuoco che normalmente avvolge", [[
-    local d = (line or ""):match("avvolge (.+) svanisce")
-    if d then NebbieDash.gruppoOnFsMsg(d, "off") end
-  ]]))
-  add(tempTrigger("brilla di luce propria!", [[NebbieDash.gruppoOnRoomAuraLine()]]))
-  add(tempTrigger("luce fiammeggiante!", [[NebbieDash.gruppoOnRoomAuraLine()]]))
-  add(tempTrigger("rilucente aura bianca", [[NebbieDash.gruppoOnLookDescLine()]]))
-  add(tempTrigger("fiamme ardenti", [[NebbieDash.gruppoOnLookDescLine()]]))
+  -- Frasi corte: sul MUD i $c stanno in mezzo ("alone di $c0015luce Divina").
+  add(tempTrigger("alone di", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("aura bianca", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("luce Divina", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("scudo di", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("fiamme ardenti", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("infuocato", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("summons a flaming aura", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("brilla di luce propria!", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("luce fiammeggiante!", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("in condizioni", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("pochi graffi", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("tagli ed abrasioni", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("sanguina", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("squarci aperti", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("sta morendo", [[NebbieDash.gruppoOnAffectLine()]]))
+  add(tempTrigger("ferit", [[NebbieDash.gruppoOnAffectLine()]]))
   add(tempTrigger("Pronunci le parole,", [[NebbieDash.gruppoOnPronuncia()]]))
   add(tempTrigger(" pronuncia le parole,", [[NebbieDash.gruppoOnPronuncia()]]))
   add(tempRegexTrigger("\\[%-?%d+%]%s*$", [[NebbieDash.recountOnPwpLine()]]))

@@ -3711,6 +3711,42 @@ check("gruppo: parse capo", lead and lead.nome == "Cataklisma" and lead.capo == 
 local fol = NebbieDash.parseGroupMemberLine(
   "    GreenBlade                      HP: 8% MANA:70% MV:60%")
 check("gruppo: parse follower HP con spazio", fol and fol.nome == "GreenBlade" and fol.hp == 8 and not fol.capo)
+local folC = NebbieDash.parseGroupMemberLine(
+  "$c0014    GreenBlade                      $c0011    $c0006HP:80% MANA:70% MV:60%")
+check("gruppo: parse follower con colori $c", folC and folC.nome == "GreenBlade" and folC.hp == 80)
+check("gruppo: header con colore $c",
+  NebbieDash.parseGroupHeaderName("$c0015Your group consists of:") == "")
+local misure = NebbieDash.gruppoMisure(420)
+check("gruppo: barre dentro il box", misure.fine <= misure.limite)
+check("gruppo: auto arriva a 5s", NebbieDash.GRUPPO_AUTO_VALORI[4] == 5)
+
+NebbieDash.currentChar = "NomiyaMaki"
+NebbieDash._gruppo.membri = {
+  { nome = "NomiyaMaki", hp = 100 },
+  { nome = "GreenBlade", hp = 80 },
+}
+NebbieDash._gruppo.inGruppo = true
+line = "GreenBlade viene avvolto da un alone di $c0015luce Divina$c0007."
+NebbieDash.gruppoOnAffectLine()
+check("gruppo: cast sanc compagno con colori", NebbieDash._gruppo.membri[2].sanc == "on")
+line = "GreenBlade viene avvolta da un alone di $c0015luce Divina$c0007."
+NebbieDash._gruppo.membri[2].sanc = nil
+NebbieDash.gruppoOnAffectLine()
+check("gruppo: cast sanc femminile", NebbieDash._gruppo.membri[2].sanc == "on")
+line = "GreenBlade esegue un gesto con le mani ed uno $c0001scudo di fuoco$c0007 lo avvolge."
+NebbieDash.gruppoOnAffectLine()
+check("gruppo: cast fireshield compagno con colori", NebbieDash._gruppo.membri[2].fs == "on")
+NebbieDash._gruppo.membri[2].sanc, NebbieDash._gruppo.membri[2].fs = nil, nil
+NebbieDash._gruppo.guardo = { m = NebbieDash._gruppo.membri[2], t = os.time(), righe = 0, aura = false, prefisso = "GreenBlade" }
+line = "GreenBlade e' in condizioni $c0010eccellenti$c0007."
+NebbieDash.gruppoOnAffectLine()
+line = "GreenBlade e' circondato da una rilucente $c0015aura bianca$c0007."
+NebbieDash.gruppoOnAffectLine()
+line = "GreenBlade e' circondato da $c0009fiamme ardenti$c0007!"
+NebbieDash.gruppoOnAffectLine()
+NebbieDash.gruppoOnPrompt({ name = "NomiyaMaki", hp = 100, hpmax = 100, mana = 50, manamax = 50, move = 50, movemax = 50, codes = "" })
+check("gruppo: look vede sanc", NebbieDash._gruppo.membri[2].sanc == "on")
+check("gruppo: look vede fireshield", NebbieDash._gruppo.membri[2].fs == "on")
 local evoc = NebbieDash.parseGroupMemberLine(
   "    vrock                       (O) HP:80% MANA:10% MV:10%")
 check("gruppo: parse evocazione (O)", evoc and evoc.nome == "vrock" and evoc.ordine == true)

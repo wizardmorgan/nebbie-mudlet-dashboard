@@ -1,5 +1,13 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.61 — 2026-12-26
+
+- **Gruppo**: le barre restano dentro la finestra. Sanctuary e fireshield
+  dei compagni si leggono dal look, dalla stanza e da quando se li castano,
+  anche con i colori `$c` del MUD. `aggiorna` rilegge il gruppo. Il bottone
+  cure dice quale spell e' il clic sinistro e quale il destro. Auto arriva
+  fino a ogni 5 secondi.
+
 ## 1.16.60 — 2026-12-24
 
 - **Gruppo** (`ngruppo`, Ctrl+Shift+G): finestra compagni con HP/MANA/MV,
