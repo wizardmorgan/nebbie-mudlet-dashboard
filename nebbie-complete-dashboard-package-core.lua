@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.64"
+local PKG_VER = "1.16.65"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -7857,6 +7857,7 @@ NebbieDash.HELP_TEXT = {
   { "nrecount danni|subiti|cure", "Cambia la scheda di Recount." },
   { "nrecount me|gt|goss", "Stampa il report a te, in gruppo o in gossip." },
   { "nrecount scontro|sessione", "Ultimo combattimento, oppure tutta la sessione." },
+  { "Recount: clic scheda", "Clic su Danni, Subiti, Cure, Scontro o Sessione cambia la vista." },
 
   { section = "Loot, oro e gruppo" },
   { "nautoloot <on|off>", "Loot monete automatico a fine fight (default on)." },
@@ -18102,21 +18103,79 @@ function NebbieDash.recountCrea()
   return true
 end
 
-function NebbieDash.recountTesto()
+local RECOUNT_SCHEDE = {
+  { "danni", "Danni", "Mostra i danni fatti" },
+  { "subiti", "Subiti", "Mostra i danni subiti" },
+  { "cure", "Cure", "Mostra le cure" },
+}
+local RECOUNT_AMBITI = {
+  { "scontro", "Scontro", "Mostra l ultimo combattimento" },
+  { "sessione", "Sessione", "Mostra tutta la sessione" },
+}
+
+local function recountEtichetta(etichetta, attiva, ambito)
+  if attiva and ambito then return "<black:cyan>" .. etichetta .. "<reset>" end
+  if attiva then return "<black:white>" .. etichetta .. "<reset>" end
+  if ambito then return "<cyan>" .. etichetta .. "<reset>" end
+  return "<white>" .. etichetta .. "<reset>"
+end
+
+function NebbieDash.recountCecho(text)
+  local r = rstate()
+  if r.con and type(r.con.cecho) == "function" then
+    r.con:cecho(text)
+  elseif type(cecho) == "function" then
+    cecho("NebbieDashRecountCon", text)
+  end
+end
+
+function NebbieDash.recountLink(text, comando, hint)
+  local r = rstate()
+  local lua = string.format('NebbieDash.cmdRecount("%s")', comando)
+  if r.con and type(r.con.cechoLink) == "function" then
+    r.con:cechoLink(text, lua, hint or "", true)
+  elseif type(cechoLink) == "function" then
+    cechoLink("NebbieDashRecountCon", text, lua, hint or "", true)
+  else
+    NebbieDash.recountCecho(text)
+  end
+end
+
+function NebbieDash.recountIntestazione()
+  local r = rstate()
+  local out = { "<white>Recount<reset> " }
+  for _, v in ipairs(RECOUNT_SCHEDE) do
+    out[#out + 1] = recountEtichetta(v[2], r.vista == v[1], false) .. " "
+  end
+  out[#out + 1] = " "
+  for _, a in ipairs(RECOUNT_AMBITI) do
+    out[#out + 1] = recountEtichetta(a[2], r.ambito == a[1], true) .. " "
+  end
+  out[#out + 1] = "\n<white>nrecount help<reset>\n"
+  return table.concat(out)
+end
+
+function NebbieDash.recountScriviIntestazione()
+  local r = rstate()
+  NebbieDash.recountCecho("<white>Recount<reset> ")
+  for _, v in ipairs(RECOUNT_SCHEDE) do
+    NebbieDash.recountLink(recountEtichetta(v[2], r.vista == v[1], false), v[1], v[3])
+    NebbieDash.recountCecho(" ")
+  end
+  NebbieDash.recountCecho(" ")
+  for _, a in ipairs(RECOUNT_AMBITI) do
+    NebbieDash.recountLink(recountEtichetta(a[2], r.ambito == a[1], true), a[1], a[3])
+    NebbieDash.recountCecho(" ")
+  end
+  NebbieDash.recountCecho("\n")
+  NebbieDash.recountLink("<white>nrecount help<reset>", "help", "Mostra i comandi di Recount")
+  NebbieDash.recountCecho("\n")
+end
+
+function NebbieDash.recountCorpo()
   local r = rstate()
   local out = {}
   local function w(t) out[#out + 1] = t end
-  w("<white>Recount<reset> ")
-  for _, v in ipairs({ { "danni", "Danni" }, { "subiti", "Subiti" }, { "cure", "Cure" } }) do
-    if r.vista == v[1] then w("<black:white>" .. v[2] .. "<reset> ")
-    else w("<white>" .. v[2] .. "<reset> ") end
-  end
-  w(" ")
-  for _, a in ipairs({ { "scontro", "Scontro" }, { "sessione", "Sessione" } }) do
-    if r.ambito == a[1] then w("<black:cyan>" .. a[2] .. "<reset> ")
-    else w("<cyan>" .. a[2] .. "<reset> ") end
-  end
-  w("\n<white>nrecount help<reset>\n")
   local t = r.ambito == "scontro" and r.sco or r.ses
   local durata = math.max(t.durata or 0, 1)
   w(string.format("<white>combattimento %s<reset>\n\n", t.inizio and recountDurata(t.durata or 0) or "-"))
@@ -18156,19 +18215,18 @@ function NebbieDash.recountTesto()
   return table.concat(out)
 end
 
+function NebbieDash.recountTesto()
+  return NebbieDash.recountIntestazione() .. NebbieDash.recountCorpo()
+end
+
 function NebbieDash.recountMostra()
   local r = rstate()
   if not (r.win and r.visibile) then return end
   if not r.con or type(clearWindow) ~= "function" then return end
   NebbieDash.recountStile()
-  local CON = "NebbieDashRecountCon"
-  clearWindow(CON)
-  local testo = NebbieDash.recountTesto()
-  if r.con and type(r.con.cecho) == "function" then
-    r.con:cecho(testo)
-  elseif type(cecho) == "function" then
-    cecho(CON, testo)
-  end
+  clearWindow("NebbieDashRecountCon")
+  NebbieDash.recountScriviIntestazione()
+  NebbieDash.recountCecho(NebbieDash.recountCorpo())
 end
 
 function NebbieDash.recountToggle()
@@ -18239,6 +18297,7 @@ function NebbieDash.cmdRecount(argStr)
   if mode == "help" then
     cecho("<green>[NebbieDash] nrecount -- danni/subiti/cure del gruppo\n")
     cecho("<grey>  Serve set pwp all. Ctrl+Shift+R apre/chiude.\n")
+    cecho("<grey>  Nella finestra, clic su Danni, Subiti, Cure, Scontro o Sessione.\n")
     cecho("<grey>  nrecount danni|subiti|cure|scontro|sessione|azzera\n")
     cecho("<grey>  nrecount me|gt|goss [danni|subiti|cure]\n")
     return

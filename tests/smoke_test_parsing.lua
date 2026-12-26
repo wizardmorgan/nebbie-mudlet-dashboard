@@ -3799,6 +3799,32 @@ check("recount: numeri in bianco", recountTxt:find("<white>", 1, true) ~= nil an
 check("recount: barra colorata", recountTxt:find("<:gold>", 1, true) ~= nil or recountTxt:find("<:pale_green>", 1, true) ~= nil
   or recountTxt:find("<:cornflower_blue>", 1, true) ~= nil)
 check("recount: schede non grigie", recountTxt:find("<grey>Danni", 1, true) == nil and recountTxt:find("Subiti", 1, true) ~= nil)
+do
+  local linkLog = {}
+  local oldWin, oldCon, oldVis = NebbieDash._recount.win, NebbieDash._recount.con, NebbieDash._recount.visibile
+  NebbieDash._recount.win = {}
+  NebbieDash._recount.visibile = true
+  NebbieDash._recount.con = {
+    cecho = function() end,
+    cechoLink = function(_, text, command)
+      linkLog[#linkLog + 1] = tostring(text or "") .. " => " .. tostring(command or "")
+    end,
+  }
+  NebbieDash.recountMostra()
+  local joined = table.concat(linkLog, "\n")
+  check("recount: clic danni", joined:find('NebbieDash.cmdRecount("danni")', 1, true) ~= nil)
+  check("recount: clic subiti", joined:find('NebbieDash.cmdRecount("subiti")', 1, true) ~= nil)
+  check("recount: clic cure", joined:find('NebbieDash.cmdRecount("cure")', 1, true) ~= nil)
+  check("recount: clic scontro", joined:find('NebbieDash.cmdRecount("scontro")', 1, true) ~= nil)
+  check("recount: clic sessione", joined:find('NebbieDash.cmdRecount("sessione")', 1, true) ~= nil)
+  NebbieDash.cmdRecount("subiti")
+  check("recount: scheda subiti", NebbieDash._recount.vista == "subiti")
+  NebbieDash.cmdRecount("sessione")
+  check("recount: ambito sessione", NebbieDash._recount.ambito == "sessione")
+  NebbieDash.cmdRecount("danni")
+  NebbieDash.cmdRecount("scontro")
+  NebbieDash._recount.win, NebbieDash._recount.con, NebbieDash._recount.visibile = oldWin, oldCon, oldVis
+end
 local recountPlain = recountTxt:gsub("<[^>]->", "")
 local rigaLunga = false
 for rigaTxt in (recountPlain .. "\n"):gmatch("(.-)\n") do

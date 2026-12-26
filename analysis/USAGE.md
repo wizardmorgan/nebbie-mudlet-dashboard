@@ -544,6 +544,12 @@ Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autos
 gia' lo manda) cosi' il capo viene memorizzato.
 
 
+## Gruppo e Recount — da 1.16.65
+
+Nella finestra Recount, clic su `Danni`, `Subiti`, `Cure`, `Scontro` o
+`Sessione` cambia la vista. Gli stessi filtri restano disponibili con
+`nrecount danni|subiti|cure|scontro|sessione`.
+
 ## Gruppo e Recount — da 1.16.64
 
 Se la finestra Recount e' troppo stretta, si allarga da sola. Danno e

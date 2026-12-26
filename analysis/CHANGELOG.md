@@ -1,5 +1,10 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.65 — 2026-12-27
+
+- **Recount**: clic su Danni, Subiti, Cure, Scontro o Sessione cambia la
+  vista. Prima le voci erano solo testo e il clic non faceva nulla.
+
 ## 1.16.64 — 2026-12-26
 
 - **Recount**: la finestra si allarga se e' troppo stretta. Nome, barra,
