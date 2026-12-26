@@ -544,6 +544,11 @@ Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autos
 gia' lo manda) cosi' il capo viene memorizzato.
 
 
+## Gruppo e Recount — da 1.16.64
+
+Se la finestra Recount e' troppo stretta, si allarga da sola. Danno e
+percentuale restano visibili accanto alla barra.
+
 ## Gruppo e Recount — da 1.16.63
 
 La finestra Recount usa lo stesso font e lo sfondo scuro delle altre

@@ -1,5 +1,10 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.64 — 2026-12-26
+
+- **Recount**: la finestra si allarga se e' troppo stretta. Nome, barra,
+  danno e percentuale restano sulla stessa riga e non escono dal bordo.
+
 ## 1.16.63 — 2026-12-26
 
 - **Recount**: la finestra usa lo sfondo scuro e il font della dashboard.

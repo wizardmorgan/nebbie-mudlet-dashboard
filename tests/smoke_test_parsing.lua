@@ -3798,7 +3798,14 @@ check("recount: nome compagno colorato", recountTxt:find("<pale_green>GreenBlade
 check("recount: numeri in bianco", recountTxt:find("<white>", 1, true) ~= nil and recountTxt:find("totale", 1, true) ~= nil)
 check("recount: barra colorata", recountTxt:find("<:gold>", 1, true) ~= nil or recountTxt:find("<:pale_green>", 1, true) ~= nil
   or recountTxt:find("<:cornflower_blue>", 1, true) ~= nil)
-check("recount: schede non grigie", recountTxt:find("<grey>[Danni]", 1, true) == nil and recountTxt:find("[Subiti]", 1, true) ~= nil)
+check("recount: schede non grigie", recountTxt:find("<grey>Danni", 1, true) == nil and recountTxt:find("Subiti", 1, true) ~= nil)
+local recountPlain = recountTxt:gsub("<[^>]->", "")
+local rigaLunga = false
+for rigaTxt in (recountPlain .. "\n"):gmatch("(.-)\n") do
+  if #rigaTxt > 62 then rigaLunga = true end
+end
+check("recount: righe stanno nella finestra", not rigaLunga)
+check("recount: percentuale visibile", recountPlain:find("100%", 1, true) ~= nil or recountPlain:find("63%", 1, true) ~= nil or recountPlain:find("%", 1, true) ~= nil)
 
 -- impara hpMax: perso 20% e netto 100 -> max 500
 local nuovo = { nome = "GreenBlade", hp = 60 }

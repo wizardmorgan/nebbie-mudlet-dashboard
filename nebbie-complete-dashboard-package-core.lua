@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.63"
+local PKG_VER = "1.16.64"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -17987,17 +17987,83 @@ function NebbieDash.recountReport(canale, quali)
   end
 end
 
+function NebbieDash.recountColonne()
+  local r = rstate()
+  local px = 520
+  if r.con and type(r.con.get_width) == "function" then
+    local ok, w = pcall(function() return r.con:get_width() end)
+    if ok and tonumber(w) and tonumber(w) > 40 then px = tonumber(w) end
+  end
+  local cw = 9
+  if type(calcFontSize) == "function" then
+    local ok, a = pcall(calcFontSize, "NebbieDashRecountCon")
+    if (not ok or not tonumber(a) or tonumber(a) <= 0) then
+      ok, a = pcall(calcFontSize, tonumber(NebbieDash.fontSize) or 15)
+    end
+    if ok and tonumber(a) and tonumber(a) > 0 then cw = tonumber(a) end
+  end
+  return math.max(32, math.floor((px - 20) / cw))
+end
+
+function NebbieDash.recountAssicuraMisura()
+  local r = rstate()
+  if not r.win or type(r.win.resize) ~= "function" then return end
+  local size = tonumber(NebbieDash.fontSize) or 15
+  local cw, ch = 9, 16
+  if type(calcFontSize) == "function" then
+    local ok, a, b = pcall(calcFontSize, size)
+    if ok and tonumber(a) and tonumber(a) > 0 then cw = tonumber(a) end
+    if ok and tonumber(b) and tonumber(b) > 0 then ch = tonumber(b) end
+  end
+  local needW = math.max(560, math.floor(cw * 54) + 40)
+  local needH = math.max(300, math.floor(ch * 12) + 40)
+  local mw = 1200
+  if type(getMainWindowSize) == "function" then
+    local ok, a = pcall(getMainWindowSize)
+    if ok and tonumber(a) and tonumber(a) > 400 then mw = tonumber(a) end
+  end
+  -- Lascia libera la fascia destra, dove sta la finestra chat.
+  needW = math.min(needW, math.max(480, mw - 470))
+  local w, h = 0, 0
+  if type(r.win.get_width) == "function" then
+    local ok, a, b = pcall(function() return r.win:get_width(), r.win:get_height() end)
+    if ok then w, h = tonumber(a) or 0, tonumber(b) or 0 end
+  end
+  if w < needW or h < needH or w > needW + 40 then
+    pcall(function() r.win:resize(needW, math.max(h, needH)) end)
+    w = needW
+  end
+  if type(r.win.get_x) == "function" and type(r.win.move) == "function" then
+    local ok, x, y = pcall(function() return r.win:get_x(), r.win:get_y() end)
+    x, y = tonumber(x), tonumber(y)
+    if ok and x and y and x + w > mw - 450 then
+      pcall(function() r.win:move(math.max(8, mw - w - 460), y) end)
+    end
+  end
+  if type(r.win.raise) == "function" then
+    pcall(function() r.win:raise() end)
+  end
+end
+
 function NebbieDash.recountStile()
   local r = rstate()
   if not r.con then return end
   local size = tonumber(NebbieDash.fontSize) or 15
+  NebbieDash.recountAssicuraMisura()
   pcall(function() r.con:setColor(12, 12, 16, 255) end)
-  pcall(function() r.con:setFontSize(size) end)
+  if type(setFgColor) == "function" then
+    pcall(setFgColor, "NebbieDashRecountCon", 230, 230, 230)
+  end
+  -- setMiniConsoleFontSize, non Geyser:setFontSize: quello ricalcola il contenitore
+  -- e su alcune versioni lascia la console vuota.
   if type(setMiniConsoleFontSize) == "function" then
     pcall(setMiniConsoleFontSize, "NebbieDashRecountCon", size)
   end
   if type(enableScrollBar) == "function" then
     pcall(enableScrollBar, "NebbieDashRecountCon", true)
+  end
+  if type(setWindowWrap) == "function" then
+    pcall(setWindowWrap, "NebbieDashRecountCon", NebbieDash.recountColonne())
   end
 end
 
@@ -18007,7 +18073,7 @@ function NebbieDash.recountCrea()
     NebbieDash.recountStile()
     return true
   end
-  local win, backend = makeContainer("NebbieDashRecount", "Recount", "56%", "18%", 560, 340)
+  local win, backend = makeContainer("NebbieDashRecount", "Recount", "28%", "16%", 600, 340)
   if not win then return false end
   r.win = win
   r.backend = backend
@@ -18040,17 +18106,17 @@ function NebbieDash.recountTesto()
   local r = rstate()
   local out = {}
   local function w(t) out[#out + 1] = t end
-  w("<white>Recount<reset>  ")
+  w("<white>Recount<reset> ")
   for _, v in ipairs({ { "danni", "Danni" }, { "subiti", "Subiti" }, { "cure", "Cure" } }) do
-    if r.vista == v[1] then w("<black:white> " .. v[2] .. " <reset> ")
-    else w("<white>[" .. v[2] .. "]<reset> ") end
+    if r.vista == v[1] then w("<black:white>" .. v[2] .. "<reset> ")
+    else w("<white>" .. v[2] .. "<reset> ") end
   end
-  w("  ")
+  w(" ")
   for _, a in ipairs({ { "scontro", "Scontro" }, { "sessione", "Sessione" } }) do
-    if r.ambito == a[1] then w("<black:cyan> " .. a[2] .. " <reset> ")
-    else w("<cyan>[" .. a[2] .. "]<reset> ") end
+    if r.ambito == a[1] then w("<black:cyan>" .. a[2] .. "<reset> ")
+    else w("<cyan>" .. a[2] .. "<reset> ") end
   end
-  w("\n<white>nrecount danni|subiti|cure|scontro|sessione|azzera|me|gt|goss<reset>\n")
+  w("\n<white>nrecount help<reset>\n")
   local t = r.ambito == "scontro" and r.sco or r.ses
   local durata = math.max(t.durata or 0, 1)
   w(string.format("<white>combattimento %s<reset>\n\n", t.inizio and recountDurata(t.durata or 0) or "-"))
@@ -18059,7 +18125,8 @@ function NebbieDash.recountTesto()
     if #l == 0 then w("<white>  niente da mostrare<reset>\n"); return end
     local max = l[1].n
     local io = NebbieDash.gruppoIo()
-    local barra = 18
+    local colonne = NebbieDash.recountColonne()
+    local barra = math.max(6, math.min(16, colonne - 34))
     for i, x in ipairs(l) do
       local col = "white"
       if io and tostring(x.chi):lower() == io:lower() then col = "gold"
@@ -18068,10 +18135,10 @@ function NebbieDash.recountTesto()
       local lung = math.max(1, math.floor(barra * x.n / max + 0.5))
       w(string.format("<%s>%s<reset> ", col, recountPad(x.chi, 12)))
       w(string.format("<:%s>%s<reset>%s", col, string.rep(" ", lung), string.rep(" ", barra - lung)))
-      w(string.format(" <white>%s<reset> <white>%s%%<reset>", recountPad(recountNum(x.n), 8, true),
-        recountPad(tostring(math.floor(100 * x.n / tot + 0.5)), 3, true)))
+      w(string.format(" <white>%s<reset> <white>%d%%<reset>", recountNum(x.n),
+        math.floor(100 * x.n / tot + 0.5)))
       if conRitmo and durata > 0 then
-        w(string.format(" <cyan>%s/s<reset>", recountPad(recountNum(x.n / durata), 5, true)))
+        w(string.format(" <cyan>%s/s<reset>", recountNum(x.n / durata)))
       end
       w("\n")
     end
@@ -18096,7 +18163,12 @@ function NebbieDash.recountMostra()
   NebbieDash.recountStile()
   local CON = "NebbieDashRecountCon"
   clearWindow(CON)
-  if type(cecho) == "function" then cecho(CON, NebbieDash.recountTesto()) end
+  local testo = NebbieDash.recountTesto()
+  if r.con and type(r.con.cecho) == "function" then
+    r.con:cecho(testo)
+  elseif type(cecho) == "function" then
+    cecho(CON, testo)
+  end
 end
 
 function NebbieDash.recountToggle()
