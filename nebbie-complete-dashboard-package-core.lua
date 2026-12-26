@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.62"
+local PKG_VER = "1.16.63"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -1132,6 +1132,7 @@ function NebbieDash.applyFontSizeToAllWindows(size)
     "NebbieDashAch",
     "NebbieDashHelpWin",
     "NebbieDashSwUi",
+    "NebbieDashRecountCon",
   }) do
     names[#names + 1] = win
   end
@@ -1147,6 +1148,7 @@ function NebbieDash.applyFontSizeToAllWindows(size)
   local geyserTargets = {
     NebbieDash._chatGeyser,
     NebbieDash._ach and NebbieDash._ach.console,
+    NebbieDash._recount and NebbieDash._recount.con,
   }
   for _, g in ipairs(geyserTargets) do
     if g and type(g.setFontSize) == "function" then
@@ -17915,6 +17917,19 @@ local function recountNum(x)
   return (tostring(x):reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", ""))
 end
 
+local RECOUNT_COLORI = {
+  "cornflower_blue", "pale_green", "light_salmon", "plum", "aquamarine",
+  "hot_pink", "light_sky_blue", "khaki", "light_steel_blue",
+}
+
+local function recountPad(s, n, destra)
+  s = tostring(s or "")
+  if #s >= n then return s:sub(1, n) end
+  local spazi = string.rep(" ", n - #s)
+  if destra then return spazi .. s end
+  return s .. spazi
+end
+
 local function recountRighe(tab)
   local l, tot = {}, 0
   for chi, n in pairs(tab or {}) do l[#l + 1] = { chi = chi, n = n }; tot = tot + n end
@@ -17972,66 +17987,116 @@ function NebbieDash.recountReport(canale, quali)
   end
 end
 
+function NebbieDash.recountStile()
+  local r = rstate()
+  if not r.con then return end
+  local size = tonumber(NebbieDash.fontSize) or 15
+  pcall(function() r.con:setColor(12, 12, 16, 255) end)
+  pcall(function() r.con:setFontSize(size) end)
+  if type(setMiniConsoleFontSize) == "function" then
+    pcall(setMiniConsoleFontSize, "NebbieDashRecountCon", size)
+  end
+  if type(enableScrollBar) == "function" then
+    pcall(enableScrollBar, "NebbieDashRecountCon", true)
+  end
+end
+
 function NebbieDash.recountCrea()
   local r = rstate()
-  if r.win then return true end
-  local win = makeContainer("NebbieDashRecount", "Recount", "62%", "22%", 420, 280)
+  if r.win and r.con then
+    NebbieDash.recountStile()
+    return true
+  end
+  local win, backend = makeContainer("NebbieDashRecount", "Recount", "56%", "18%", 560, 340)
   if not win then return false end
   r.win = win
-  if type(Geyser) == "table" and type(Geyser.MiniConsole) == "table" then
-    local ok, con = pcall(function()
-      return Geyser.MiniConsole:new({
-        name = "NebbieDashRecountCon", x = 4, y = 22, width = "100%-8", height = "100%-26",
-      }, win)
-    end)
-    if ok then r.con = con end
+  r.backend = backend
+  if type(Geyser) ~= "table" or type(Geyser.MiniConsole) ~= "table" then
+    pcall(function() if type(win.delete) == "function" then win:delete() end end)
+    r.win = nil
+    return false
   end
+  local titleH = (backend == "adjustable") and 22 or 4
+  local pad = 4
+  local ok, con = pcall(function()
+    return Geyser.MiniConsole:new({
+      name = "NebbieDashRecountCon",
+      x = pad, y = titleH,
+      width = "100%-" .. tostring(pad * 2),
+      height = "100%-" .. tostring(titleH + pad),
+    }, win)
+  end)
+  if not ok or not con then
+    pcall(function() if type(win.delete) == "function" then win:delete() end end)
+    r.win = nil
+    return false
+  end
+  r.con = con
+  NebbieDash.recountStile()
   return true
+end
+
+function NebbieDash.recountTesto()
+  local r = rstate()
+  local out = {}
+  local function w(t) out[#out + 1] = t end
+  w("<white>Recount<reset>  ")
+  for _, v in ipairs({ { "danni", "Danni" }, { "subiti", "Subiti" }, { "cure", "Cure" } }) do
+    if r.vista == v[1] then w("<black:white> " .. v[2] .. " <reset> ")
+    else w("<white>[" .. v[2] .. "]<reset> ") end
+  end
+  w("  ")
+  for _, a in ipairs({ { "scontro", "Scontro" }, { "sessione", "Sessione" } }) do
+    if r.ambito == a[1] then w("<black:cyan> " .. a[2] .. " <reset> ")
+    else w("<cyan>[" .. a[2] .. "]<reset> ") end
+  end
+  w("\n<white>nrecount danni|subiti|cure|scontro|sessione|azzera|me|gt|goss<reset>\n")
+  local t = r.ambito == "scontro" and r.sco or r.ses
+  local durata = math.max(t.durata or 0, 1)
+  w(string.format("<white>combattimento %s<reset>\n\n", t.inizio and recountDurata(t.durata or 0) or "-"))
+  local function elenco(tab, conRitmo)
+    local l, tot = recountRighe(tab)
+    if #l == 0 then w("<white>  niente da mostrare<reset>\n"); return end
+    local max = l[1].n
+    local io = NebbieDash.gruppoIo()
+    local barra = 18
+    for i, x in ipairs(l) do
+      local col = "white"
+      if io and tostring(x.chi):lower() == io:lower() then col = "gold"
+      elseif x.chi == "(altro)" then col = "grey"
+      else col = RECOUNT_COLORI[((i - 1) % #RECOUNT_COLORI) + 1] end
+      local lung = math.max(1, math.floor(barra * x.n / max + 0.5))
+      w(string.format("<%s>%s<reset> ", col, recountPad(x.chi, 12)))
+      w(string.format("<:%s>%s<reset>%s", col, string.rep(" ", lung), string.rep(" ", barra - lung)))
+      w(string.format(" <white>%s<reset> <white>%s%%<reset>", recountPad(recountNum(x.n), 8, true),
+        recountPad(tostring(math.floor(100 * x.n / tot + 0.5)), 3, true)))
+      if conRitmo and durata > 0 then
+        w(string.format(" <cyan>%s/s<reset>", recountPad(recountNum(x.n / durata), 5, true)))
+      end
+      w("\n")
+    end
+    w(string.format("<white>totale %s<reset>\n", recountNum(tot)))
+  end
+  if r.vista == "danni" then elenco(t.danni, true)
+  elseif r.vista == "subiti" then elenco(t.subiti, true)
+  else
+    w("<white>Fatte<reset>\n"); elenco(t.cure, true)
+    w("\n<white>Ricevute<reset>\n"); elenco(t.curati, false)
+  end
+  if not NebbieDash.gruppoIo() then
+    w("\n<orange>Attendi il prompt per sapere chi sei.<reset>\n")
+  end
+  return table.concat(out)
 end
 
 function NebbieDash.recountMostra()
   local r = rstate()
   if not (r.win and r.visibile) then return end
   if not r.con or type(clearWindow) ~= "function" then return end
+  NebbieDash.recountStile()
   local CON = "NebbieDashRecountCon"
   clearWindow(CON)
-  local function w(t) if type(cecho) == "function" then cecho(CON, t) end end
-  w("<white>Recount<reset>  ")
-  for _, v in ipairs({ { "danni", "Danni" }, { "subiti", "Subiti" }, { "cure", "Cure" } }) do
-    if r.vista == v[1] then w("<black:white> " .. v[2] .. " <reset> ")
-    else w("<grey>[" .. v[2] .. "]<reset> ") end
-  end
-  w("  ")
-  for _, a in ipairs({ { "scontro", "Scontro" }, { "sessione", "Sessione" } }) do
-    if r.ambito == a[1] then w("<black:cyan> " .. a[2] .. " <reset> ")
-    else w("<grey>[" .. a[2] .. "]<reset> ") end
-  end
-  w("\n<grey>nrecount danni|subiti|cure|scontro|sessione|azzera|me|gt|goss\n")
-  local t = r.ambito == "scontro" and r.sco or r.ses
-  local durata = math.max(t.durata or 0, 1)
-  w(string.format("<grey>combattimento %s\n\n", t.inizio and recountDurata(t.durata or 0) or "-"))
-  local function elenco(tab, conRitmo)
-    local l, tot = recountRighe(tab)
-    if #l == 0 then w("<grey>  niente da mostrare\n"); return end
-    local max = l[1].n
-    for _, x in ipairs(l) do
-      local lung = math.max(1, math.floor(18 * x.n / max + 0.5))
-      w(string.format("%-12s %s %8s %3d%%", x.chi, string.rep("#", lung), recountNum(x.n),
-        math.floor(100 * x.n / tot + 0.5)))
-      if conRitmo and durata > 0 then w(string.format("  %s/s", recountNum(x.n / durata))) end
-      w("\n")
-    end
-    w(string.format("<grey>totale %s\n", recountNum(tot)))
-  end
-  if r.vista == "danni" then elenco(t.danni, true)
-  elseif r.vista == "subiti" then elenco(t.subiti, true)
-  else
-    w("<white>Fatte\n"); elenco(t.cure, true)
-    w("\n<white>Ricevute\n"); elenco(t.curati, false)
-  end
-  if not NebbieDash.gruppoIo() then
-    w("\n<orange>Attendi il prompt per sapere chi sei.\n")
-  end
+  if type(cecho) == "function" then cecho(CON, NebbieDash.recountTesto()) end
 end
 
 function NebbieDash.recountToggle()

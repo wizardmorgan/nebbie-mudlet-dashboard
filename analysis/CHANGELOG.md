@@ -1,5 +1,11 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.63 — 2026-12-26
+
+- **Recount**: la finestra usa lo sfondo scuro e il font della dashboard.
+  Nomi, barre e numeri sono colorati e leggibili. Prima il testo restava
+  grigio e piccolissimo.
+
 ## 1.16.62 — 2026-12-26
 
 - **nhelp**: sezione Finestre Gruppo e Recount, con clic, cure, auto e report.

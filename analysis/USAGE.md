@@ -544,6 +544,11 @@ Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autos
 gia' lo manda) cosi' il capo viene memorizzato.
 
 
+## Gruppo e Recount — da 1.16.63
+
+La finestra Recount usa lo stesso font e lo sfondo scuro delle altre
+finestre della dashboard. Nomi, barre e numeri sono colorati.
+
 ## Gruppo e Recount — da 1.16.61
 
 Il bottone in alto `sx heal | dx minor` indica le cure della barra HP:
