@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.61"
+local PKG_VER = "1.16.62"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -7841,6 +7841,21 @@ NebbieDash.HELP_TEXT = {
   { "ndig tool <kw>", "Keyword attrezzo (default: pic → piccone/pick)." },
   { "ndigloot", "Ricarica keep/exclude/drop per loot a filone esaurito." },
 
+  { section = "Finestre Gruppo e Recount" },
+  { "Gruppo: aggiorna", "Stesso effetto di ngruppo refresh." },
+  { "Gruppo: clic F", "Fireshield solo sulla tua riga." },
+  { "Gruppo: clic HP", "Sinistro e destro lanciano le due cure scelte. Il bottone in alto le cambia." },
+  { "Gruppo: clic MV", "Lancia second wind sul compagno." },
+  { "Gruppo: clic S", "Lancia sanctuary sul compagno, con il prefisso nclass." },
+  { "ngruppo", "Apre o chiude la finestra Gruppo. Anche Ctrl+Shift+G." },
+  { "ngruppo auto", "Rilettura automatica: spento, 30s, 15s, 5s." },
+  { "ngruppo cura sx|dx <spell>", "Esempio: ngruppo cura dx minor heal. Spell: heal, minor heal, cure critic, cure serious, cure light." },
+  { "ngruppo refresh", "Rilegge HP, mana e movimento senza mostrare le righe di group." },
+  { "nrecount", "Apre o chiude Recount. Anche Ctrl+Shift+R. Serve set pwp all." },
+  { "nrecount danni|subiti|cure", "Cambia la scheda di Recount." },
+  { "nrecount me|gt|goss", "Stampa il report a te, in gruppo o in gossip." },
+  { "nrecount scontro|sessione", "Ultimo combattimento, oppure tutta la sessione." },
+
   { section = "Loot, oro e gruppo" },
   { "nautoloot <on|off>", "Loot monete automatico a fine fight (default on)." },
   { "nautosplit <on|off>", "Split automatico col gruppo dopo loot (default on)." },
@@ -7848,6 +7863,7 @@ NebbieDash.HELP_TEXT = {
   { "ngroupcmd …", "Comando di gruppo (vedi USAGE)." },
   { "ngroupfollow [on|off|status|refresh]", "Segui il capo (Head of group) in portal/pool." },
   { "ngruppo [off|refresh|auto|help]", "Finestra gruppo (Ctrl+Shift+G): HP, sanc, cure. Auto fino a 5s." },
+  { "ngruppo cura sx|dx <spell>", "Cura del clic sinistro o destro sulla barra HP." },
   { "nloot", "Prende monete dal cadavere (corp / pile of bones)." },
   { "nrecount [danni|subiti|cure|me|gt|goss]", "Recount danni/cure gruppo (Ctrl+Shift+R; serve set pwp all)." },
   { "nsigilli [on|off|status|set …]", "gt automatico su \"I sigilli cedono su ogni cumulo\"." },
@@ -16592,7 +16608,7 @@ NebbieDash.RECOUNT_PAUSA = 15
 local function gstate()
   NebbieDash._gruppo = NebbieDash._gruppo or {
     membri = {}, inGruppo = false, nomeGruppo = nil, auto = 0,
-    cure = { sinistro = "heal", destro = "cure critic" },
+    cure = { sinistro = "heal", destro = "minor heal" },
     hpMax = {}, evocAperte = false, silenzio = 0, visibile = false,
     nuovi = nil, nascondo = false, tGroup = nil, inAttesa = nil,
   }
@@ -16708,10 +16724,9 @@ function NebbieDash.gruppoCast(spell, target)
     cecho("<orange>[NebbieDash] Nessun personaggio attivo -- attendi il prompt o usa nchar.\n")
     return false
   end
-  if NebbieDash.gruppoKnowsSpell(spell) == false then
-    cecho("<orange>[NebbieDash] Gruppo: questo PG non conosce " .. spell .. ".\n")
-    return false
-  end
+  -- knownSpellOrder e' l'elenco delle spell viste attive in attrib, non il
+  -- libro spell. Se manca, il MUD risponde da solo: non bloccare il clic.
+
   if spell == "fireshield" then
     local prefix = NebbieDash.getCastPrefixForCharacter(charName)
     local cmdWord = NebbieDash.CAST_PREFIX[prefix]
@@ -16743,6 +16758,7 @@ function NebbieDash.saveGruppoRecountPrefs()
   if type(table.save) == "function" then
     pcall(table.save, path, {
       auto = g.auto, evocAperte = g.evocAperte, hpMax = g.hpMax, cure = g.cure,
+      cureScelta = g.cureScelta and true or false,
       vista = r.vista, ambito = r.ambito, recountAperta = r.visibile and true or false,
     })
   end
@@ -16759,10 +16775,17 @@ function NebbieDash.loadGruppoRecountPrefs()
   if p.auto ~= nil then g.auto = tonumber(p.auto) or 0 end
   if p.evocAperte ~= nil then g.evocAperte = p.evocAperte and true or false end
   if type(p.hpMax) == "table" then g.hpMax = p.hpMax end
-  if type(p.cure) == "table" and p.cure.sinistro then g.cure = p.cure end
+  if type(p.cure) == "table" and p.cure.sinistro then
+    g.cure = p.cure
+    -- 1.16.61 aveva di default cure critic a destra. Chi non l'ha cambiata passa a minor heal.
+    if g.cure.sinistro == "heal" and g.cure.destro == "cure critic" and not p.cureScelta then
+      g.cure.destro = "minor heal"
+    end
+  end
   if p.vista then r.vista = p.vista end
   if p.ambito then r.ambito = p.ambito end
   if p.recountAperta then r.aperta = true end
+  if p.cureScelta then gstate().cureScelta = true end
 end
 
 -- Comando group senza mostrarlo (Pino): non accodare se il precedente
@@ -17341,7 +17364,7 @@ function NebbieDash.gruppoCrea()
   pcall(function() g.btnAuto:setStyleSheet(BOTTONE) end)
   pcall(function()
     g.btnCura:setClickCallback(function(ev)
-      NebbieDash.gruppoGiraCura((type(ev) == "table" and ev.button == "RightButton") and "destro" or "sinistro")
+      NebbieDash.gruppoGiraCura(NebbieDash.gruppoClicDestro(ev) and "destro" or "sinistro")
     end)
   end)
   pcall(function()
@@ -17374,14 +17397,42 @@ local function rigaGruppo(i)
   return r
 end
 
+function NebbieDash.gruppoClicDestro(ev)
+  if type(ev) ~= "table" then return false end
+  return ev.button == "RightButton" or ev.button == 2 or ev.button == "right"
+end
+
 function NebbieDash.gruppoGiraCura(lato)
   local g = gstate()
   local att = g.cure[lato]
   local i = 1
   for k, v in ipairs(NebbieDash.GRUPPO_CURE) do if v == att then i = k end end
   g.cure[lato] = NebbieDash.GRUPPO_CURE[(i % #NebbieDash.GRUPPO_CURE) + 1]
+  g.cureScelta = true
   NebbieDash.saveGruppoRecountPrefs()
   NebbieDash.gruppoDisegna()
+  cecho("<green>[NebbieDash] Gruppo: clic " .. (lato == "destro" and "destro" or "sinistro")
+    .. " sulla barra HP = " .. tostring(g.cure[lato]) .. "\n")
+end
+
+function NebbieDash.gruppoImpostaCura(lato, spell)
+  spell = tostring(spell or ""):lower():match("^%s*(.-)%s*$") or ""
+  local ok = false
+  for _, v in ipairs(NebbieDash.GRUPPO_CURE) do
+    if v == spell then ok = true; break end
+  end
+  if not ok then
+    cecho("<orange>[NebbieDash] Cura sconosciuta. Usa: heal, minor heal, cure critic, cure serious, cure light.\n")
+    return false
+  end
+  local g = gstate()
+  g.cure[lato] = spell
+  g.cureScelta = true
+  NebbieDash.saveGruppoRecountPrefs()
+  NebbieDash.gruppoDisegna()
+  cecho("<green>[NebbieDash] Gruppo: clic " .. (lato == "destro" and "destro" or "sinistro")
+    .. " sulla barra HP = " .. spell .. "\n")
+  return true
 end
 
 function NebbieDash.gruppoCambiaAuto()
@@ -17531,7 +17582,7 @@ function NebbieDash.gruppoDisegna()
       end
       hpTxt = hpTxt or ("HP " .. (hp or "?") .. "%")
       barra(r.hp, hp or 0, coloreHP(hp or 0), hpTxt, function(ev)
-        local spell = (type(ev) == "table" and ev.button == "RightButton") and g.cure.destro or g.cure.sinistro
+        local spell = NebbieDash.gruppoClicDestro(ev) and g.cure.destro or g.cure.sinistro
         NebbieDash.gruppoCast(spell, nomeS)
       end)
       barra(r.mp, m.mp or 0, "#1e66f5", "MANA " .. (m.mp or "?") .. "%", nil)
@@ -17604,14 +17655,32 @@ function NebbieDash.cmdGruppo(argStr)
     cecho("<green>[NebbieDash] Gruppo auto: " .. ((g.auto or 0) > 0 and (g.auto .. "s") or "off") .. "\n")
     return
   end
+  if mode == "cura" then
+    local latoRaw, spell = argStr:match("^%S+%s+(%S+)%s+(.+)$")
+    local lato = (latoRaw or ""):lower()
+    if lato == "dx" or lato == "destra" or lato == "destro" then lato = "destro"
+    elseif lato == "sx" or lato == "sinistra" or lato == "sinistro" then lato = "sinistro"
+    else lato = nil end
+    if not lato or not spell then
+      local g = gstate()
+      cecho("<grey>[NebbieDash] Cure: sx " .. tostring(g.cure.sinistro) .. " | dx " .. tostring(g.cure.destro) .. "\n")
+      cecho("<grey>  ngruppo cura sx minor heal\n")
+      cecho("<grey>  ngruppo cura dx minor heal\n")
+      return
+    end
+    NebbieDash.gruppoImpostaCura(lato, spell)
+    return
+  end
   if mode == "help" then
     cecho("<green>[NebbieDash] ngruppo -- finestra gruppo\n")
     cecho("<grey>  ngruppo            apri/chiudi\n")
     cecho("<grey>  ngruppo off        nascondi\n")
     cecho("<grey>  ngruppo refresh    manda group (senza mostrarlo)\n")
     cecho("<grey>  ngruppo auto       ciclo spento / 30s / 15s / 5s\n")
+    cecho("<grey>  ngruppo cura sx|dx <spell>   heal, minor heal, cure critic, cure serious, cure light\n")
     cecho("<grey>  Ctrl+Shift+G       apri/chiudi\n")
     cecho("<grey>  Clic S = sanctuary, HP sx/dx = cure, MV = second wind, F = fireshield (tu).\n")
+    cecho("<grey>  Bottone sx/dx: clic sinistro cambia la cura sinistra, destro quella destra.\n")
     cecho("<grey>  Serve set pwp all per le stime HP con Recount.\n")
     return
   end

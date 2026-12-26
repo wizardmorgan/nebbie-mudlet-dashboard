@@ -546,7 +546,7 @@ gia' lo manda) cosi' il capo viene memorizzato.
 
 ## Gruppo e Recount — da 1.16.61
 
-Il bottone in alto `sx heal | dx critic` indica le cure della barra HP:
+Il bottone in alto `sx heal | dx minor` indica le cure della barra HP:
 clic sinistro lancia la prima, clic destro la seconda. Clic sul bottone
 cambia quelle due cure. `aggiorna` rilegge subito HP, mana e movimento.
 `auto` passa tra spento, 30s, 15s e 5s.
@@ -561,6 +561,8 @@ standalone di Pino: si pesterebbero i piedi.
 ngruppo                 # apri/chiudi (anche Ctrl+Shift+G)
 ngruppo refresh         # group in silenzio
 ngruppo auto            # spento / 30s / 15s / 5s
+ngruppo cura dx minor heal   # clic destro sulla barra HP
+ngruppo cura sx heal         # clic sinistro sulla barra HP
 nrecount                # apri/chiudi (anche Ctrl+Shift+R)
 nrecount gt             # report scontro/sessione in gruppo
 ```

@@ -1,5 +1,12 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.62 — 2026-12-26
+
+- **nhelp**: sezione Finestre Gruppo e Recount, con clic, cure, auto e report.
+- **Gruppo**: `ngruppo cura sx|dx <spell>` sceglie la cura. Il clic destro
+  di default e' `minor heal`. Il clic non viene piu' bloccato dall'elenco
+  spell viste in attrib, che non e' il libro delle spell conosciute.
+
 ## 1.16.61 — 2026-12-26
 
 - **Gruppo**: le barre restano dentro la finestra. Sanctuary e fireshield

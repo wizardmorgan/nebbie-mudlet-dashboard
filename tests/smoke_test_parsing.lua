@@ -3803,6 +3803,19 @@ for _, row in ipairs(NebbieDash.HELP_TEXT or {}) do
 end
 check("help: ngruppo", helpGR:find("ngruppo", 1, true) ~= nil)
 check("help: nrecount", helpGR:find("nrecount", 1, true) ~= nil)
+local helpLines = table.concat(NebbieDash.buildHelpText(), "\n")
+check("help: finestra gruppo", helpLines:find("Finestre Gruppo e Recount", 1, true) ~= nil)
+check("help: cura dx", helpLines:find("ngruppo cura dx minor heal", 1, true) ~= nil)
+NebbieDash.gruppoImpostaCura("destro", "minor heal")
+check("gruppo: cura destra minor heal", NebbieDash._gruppo.cure.destro == "minor heal")
+NebbieDash.cmdGruppo("cura dx minor heal")
+check("gruppo: comando cura dx", NebbieDash._gruppo.cure.destro == "minor heal")
+lastSent = nil
+NebbieDash.currentChar = "NomiyaMaki"
+NebbieDash.getCharData("NomiyaMaki").knownSpellOrder = { "sanctuary" }
+NebbieDash.getCharData("NomiyaMaki").castPrefix = "c"
+NebbieDash.gruppoCast("minor heal", "GreenBlade")
+check("gruppo: minor heal parte anche se attrib non l'ha vista attiva", lastSent == "cast 'minor heal' GreenBlade")
 
 print("")
 if failures == 0 then
