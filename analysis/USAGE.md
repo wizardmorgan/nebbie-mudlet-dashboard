@@ -544,6 +544,11 @@ Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autos
 gia' lo manda) cosi' il capo viene memorizzato.
 
 
+## Gruppo e Recount — da 1.16.66
+
+Recount legge le righe di combattimento anche quando il numero e' seguito
+dal colore del MUD, per esempio `[40]$c0007`. Serve `set pwp all`.
+
 ## Gruppo e Recount — da 1.16.65
 
 Nella finestra Recount, clic su `Danni`, `Subiti`, `Cure`, `Scontro` o

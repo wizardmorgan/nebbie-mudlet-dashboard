@@ -1,5 +1,10 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.66 — 2026-12-27
+
+- **Recount**: conta di nuovo i colpi. Le righe del MUD finiscono con il
+  colore dopo `[40]`, e il trigger non le riconosceva.
+
 ## 1.16.65 — 2026-12-27
 
 - **Recount**: clic su Danni, Subiti, Cure, Scontro o Sessione cambia la

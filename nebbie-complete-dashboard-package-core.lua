@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.65"
+local PKG_VER = "1.16.66"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -17900,10 +17900,20 @@ function NebbieDash.recountRiga(riga, n)
   end
 end
 
+function NebbieDash.recountNumeroPwp(text)
+  text = NebbieDash.stripColors(text or "")
+  local segno, cifre = text:match("%[([%+%-]?)(%d+)%]%s*$")
+  if not cifre or segno == "+" then return nil end
+  local n = tonumber(cifre)
+  if not n or n == 0 then return nil end
+  if segno == "-" then return -n end
+  return n
+end
+
 function NebbieDash.recountOnPwpLine()
   local text = NebbieDash.stripColors(line or "")
-  local n = tonumber(text:match("%[(%-?%d+)%]%s*$"))
-  if n and n ~= 0 then NebbieDash.recountRiga(text, n) end
+  local n = NebbieDash.recountNumeroPwp(text)
+  if n then NebbieDash.recountRiga(text, n) end
 end
 
 function NebbieDash.recountAzzera()
@@ -18356,7 +18366,8 @@ function NebbieDash.installGruppoRecountTriggers()
   add(tempTrigger("ferit", [[NebbieDash.gruppoOnAffectLine()]]))
   add(tempTrigger("Pronunci le parole,", [[NebbieDash.gruppoOnPronuncia()]]))
   add(tempTrigger(" pronuncia le parole,", [[NebbieDash.gruppoOnPronuncia()]]))
-  add(tempRegexTrigger("\\[%-?%d+%]%s*$", [[NebbieDash.recountOnPwpLine()]]))
+  -- Server develop: " $c0003[12]$c0007". Il trigger Mudlet e' PCRE, non un pattern Lua.
+  add(tempRegexTrigger([[\[-?\d+\](?:\$c\d{4})*\s*$]], [[NebbieDash.recountOnPwpLine()]]))
   NebbieDash._gruppoRecountTrigs = ids
   local g = gstate()
   g.timerEta = tempTimer(5, function()

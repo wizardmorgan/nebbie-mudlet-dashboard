@@ -3787,6 +3787,30 @@ check("recount: danno subito", (NebbieDash._recount.sco.subiti["NomiyaMaki"] or 
 NebbieDash.recountRiga("Curi GreenBlade. [15]", 15)
 check("recount: cura fatta", (NebbieDash._recount.sco.cure["NomiyaMaki"] or 0) == 15)
 check("recount: cura ricevuta", (NebbieDash._recount.sco.curati["GreenBlade"] or 0) == 15)
+NebbieDash.recountAzzera()
+NebbieDash.currentChar = "NomiyaMaki"
+line = "Colpisci un orco. $c0003[40]$c0007"
+NebbieDash.recountOnPwpLine()
+check("recount: riga colorata tuo danno", (NebbieDash._recount.sco.danni["NomiyaMaki"] or 0) == 40)
+line = "GreenBlade colpisce un orco. $c0003[25]$c0007"
+NebbieDash.recountOnPwpLine()
+check("recount: riga colorata compagno", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 25)
+line = "L'orco ti colpisce. $c0001[-9]$c0007"
+NebbieDash.recountOnPwpLine()
+check("recount: riga colorata subito", (NebbieDash._recount.sco.subiti["NomiyaMaki"] or 0) == 9)
+line = "Curi GreenBlade. $c0014[15]$c0007"
+NebbieDash.recountOnPwpLine()
+check("recount: riga colorata cura", (NebbieDash._recount.sco.cure["NomiyaMaki"] or 0) == 15)
+line = "Rigeneri! $c0006[+4]$c0007"
+NebbieDash.recountOnPwpLine()
+check("recount: rigenerazione non e' danno", (NebbieDash._recount.sco.danni["NomiyaMaki"] or 0) == 40)
+do
+  local core = io.open((arg and arg[0] and arg[0]:match("^(.*)[/\\][^/\\]+$") or ".") .. "/../nebbie-complete-dashboard-package-core.lua", "r")
+  local src = core and core:read("*a") or ""
+  if core then core:close() end
+  check("recount: trigger PCRE sul danno colorato", src:find([[\[-?\d+\](?:\$c\d{4})*\s*$]], 1, true) ~= nil)
+  check("recount: trigger non usa %d", src:find('tempRegexTrigger("\\[%-?%d+%]%s*$"', 1, true) == nil)
+end
 check("recount: mia Colpisci", NebbieDash.recountMia("Colpisci un orco."))
 check("recount: nome proprio", NebbieDash.recountNomeProprio("GreenBlade congela il duergar.") == "GreenBlade")
 NebbieDash._recount.ambito = "scontro"
