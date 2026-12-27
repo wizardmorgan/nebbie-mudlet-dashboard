@@ -1,5 +1,11 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.67 — 2026-12-27
+
+- **Recount**: i danni restano solo ai membri del gruppo. Un nome del mob,
+  come Stanislav in `di Stanislav`, non entra piu' in lista, e non compare
+  piu' la riga `(altro)`.
+
 ## 1.16.66 — 2026-12-27
 
 - **Recount**: conta di nuovo i colpi. Le righe del MUD finiscono con il

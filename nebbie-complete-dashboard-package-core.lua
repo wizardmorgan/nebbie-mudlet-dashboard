@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.66"
+local PKG_VER = "1.16.67"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -17767,6 +17767,48 @@ function NebbieDash.recountNomeProprio(riga)
   return nil
 end
 
+function NebbieDash.recountNelGruppo(nome)
+  if not nome or nome == "" then return false end
+  local io = NebbieDash.recountIo()
+  if io and nome:lower() == io:lower() then return true end
+  for _, c in ipairs(NebbieDash.recountCompagni()) do
+    if c.nome and c.nome:lower() == nome:lower() then return true end
+  end
+  return false
+end
+
+function NebbieDash.recountGruppoNoto()
+  return #NebbieDash.recountCompagni() > 0
+end
+
+function NebbieDash.recountNomeDelGruppo(riga)
+  for nome in tostring(riga or ""):gmatch(" d[ia] (%u[%w]*)") do
+    if #nome >= 3 and not RECOUNT_ARTICOLI[nome] and NebbieDash.recountNelGruppo(nome) then
+      return nome
+    end
+  end
+  return nil
+end
+
+function NebbieDash.recountChiDanno(riga)
+  local chi, pos = NebbieDash.recountPrimoCompagno(riga)
+  if chi and pos == 1 then return chi end
+  if NebbieDash.recountMia(riga) then return NebbieDash.recountIo() end
+  local proprio = NebbieDash.recountNomeProprio(riga)
+  if proprio and (NebbieDash.recountNelGruppo(proprio) or not NebbieDash.recountGruppoNoto()) then
+    return proprio
+  end
+  local delGruppo = NebbieDash.recountNomeDelGruppo(riga)
+  if delGruppo then return delGruppo end
+  if chi then return chi end
+  if NebbieDash.recountSonoSolo() then return NebbieDash.recountIo() end
+  local lancio = NebbieDash.recountLanciatore(riga)
+  if lancio and (NebbieDash.recountNelGruppo(lancio) or not NebbieDash.recountGruppoNoto()) then
+    return lancio
+  end
+  return nil
+end
+
 local function recountSomma(t, chi, n) t[chi] = (t[chi] or 0) + n end
 
 local function recountEvento()
@@ -17879,13 +17921,8 @@ function NebbieDash.recountRiga(riga, n)
     if NebbieDash.recountCura(riga, n) then return end
   end
   if n > 0 then
-    local chi, pos = NebbieDash.recountPrimoCompagno(riga)
-    if chi and pos == 1 then recountConta("danni", chi, n)
-    elseif NebbieDash.recountMia(riga) then recountConta("danni", NebbieDash.recountIo(), n)
-    elseif NebbieDash.recountNomeProprio(riga) then recountConta("danni", NebbieDash.recountNomeProprio(riga), n)
-    elseif chi then recountConta("danni", chi, n)
-    elseif NebbieDash.recountSonoSolo() then recountConta("danni", NebbieDash.recountIo(), n)
-    else recountConta("danni", NebbieDash.recountLanciatore(riga) or "(altro)", n) end
+    local chi = NebbieDash.recountChiDanno(riga)
+    if chi then recountConta("danni", chi, n) end
   elseif n < 0 then
     if parolaPos(riga, "ti", true) or parolaPos(riga, "tuo", true)
         or parolaPos(riga, "tua", true) or parolaPos(riga, "tuoi", true) then

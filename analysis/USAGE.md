@@ -544,6 +544,11 @@ Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autos
 gia' lo manda) cosi' il capo viene memorizzato.
 
 
+## Gruppo e Recount — da 1.16.67
+
+Recount conta i danni solo per te e per il gruppo. Il nome del mob non
+viene aggiunto, anche se compare nella riga del colpo.
+
 ## Gruppo e Recount — da 1.16.66
 
 Recount legge le righe di combattimento anche quando il numero e' seguito

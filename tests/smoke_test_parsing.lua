@@ -3856,6 +3856,22 @@ for rigaTxt in (recountPlain .. "\n"):gmatch("(.-)\n") do
 end
 check("recount: righe stanno nella finestra", not rigaLunga)
 check("recount: percentuale visibile", recountPlain:find("100%", 1, true) ~= nil or recountPlain:find("63%", 1, true) ~= nil or recountPlain:find("%", 1, true) ~= nil)
+NebbieDash.recountAzzera()
+NebbieDash.currentChar = "NomiyaMaki"
+NebbieDash._gruppo.membri = {
+  { nome = "NomiyaMaki", hp = 100 },
+  { nome = "GreenBlade", hp = 80 },
+}
+NebbieDash._gruppo.inGruppo = true
+NebbieDash.recountRiga("Lo Spettro maledetto di Stanislav, il signore di Nilmys riceve in pieno l'impatto del fulmine lanciato da GreenBlade e muore.", 223)
+check("recount: fulmine del compagno", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 223)
+check("recount: mob Stanislav escluso", NebbieDash._recount.sco.danni["Stanislav"] == nil)
+check("recount: niente altro", NebbieDash._recount.sco.danni["(altro)"] == nil)
+NebbieDash.recountRiga("La violenta spinta di GreenBlade fa perdere l'equilibrio a Stanislav, il signore di Nilmys.", 2)
+check("recount: spinta del compagno", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 225)
+NebbieDash.recountRiga("Una scarica investe il bersaglio.", 10)
+check("recount: danno senza autore non crea altro", NebbieDash._recount.sco.danni["(altro)"] == nil)
+check("recount: danno senza autore non si somma", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 225)
 
 -- impara hpMax: perso 20% e netto 100 -> max 500
 local nuovo = { nome = "GreenBlade", hp = 60 }
