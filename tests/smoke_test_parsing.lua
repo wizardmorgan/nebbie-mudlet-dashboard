@@ -3873,6 +3873,22 @@ NebbieDash.recountRiga("Una scarica investe il bersaglio.", 10)
 check("recount: danno senza autore non crea altro", NebbieDash._recount.sco.danni["(altro)"] == nil)
 check("recount: danno senza autore non si somma", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 225)
 
+check("recount: prima del cambio ha danni", (NebbieDash._recount.sco.danni["GreenBlade"] or 0) == 225)
+NebbieDash.currentChar = "NomiyaMaki"
+NebbieDash.setCurrentCharacter("LadyHawk", true)
+check("recount: cambio toon azzera", next(NebbieDash._recount.sco.danni) == nil)
+check("recount: cambio toon azzera sessione", next(NebbieDash._recount.ses.danni) == nil)
+NebbieDash.recountRiga("Colpisci un orco.", 12)
+check("recount: dopo il cambio conta il nuovo toon", (NebbieDash._recount.sco.danni["LadyHawk"] or 0) == 12)
+NebbieDash.setCurrentCharacter("LadyHawk", true)
+check("recount: stesso toon non azzera", (NebbieDash._recount.sco.danni["LadyHawk"] or 0) == 12)
+NebbieDash.currentChar = nil
+NebbieDash.setCurrentCharacter("LadyHawk", true)
+check("recount: stesso toon dopo login non azzera", (NebbieDash._recount.sco.danni["LadyHawk"] or 0) == 12)
+NebbieDash.cmdRecount("azzera")
+check("recount: nrecount azzera", next(NebbieDash._recount.sco.danni) == nil)
+NebbieDash.setCurrentCharacter("NomiyaMaki", true)
+
 -- impara hpMax: perso 20% e netto 100 -> max 500
 local nuovo = { nome = "GreenBlade", hp = 60 }
 local vecchio = { hpBase = 80, netto = 100 }
@@ -3886,6 +3902,7 @@ for _, row in ipairs(NebbieDash.HELP_TEXT or {}) do
 end
 check("help: ngruppo", helpGR:find("ngruppo", 1, true) ~= nil)
 check("help: nrecount", helpGR:find("nrecount", 1, true) ~= nil)
+check("help: recount cambio toon", helpGR:find("cambio toon", 1, true) ~= nil)
 local helpLines = table.concat(NebbieDash.buildHelpText(), "\n")
 check("help: finestra gruppo", helpLines:find("Finestre Gruppo e Recount", 1, true) ~= nil)
 check("help: cura dx", helpLines:find("ngruppo cura dx minor heal", 1, true) ~= nil)

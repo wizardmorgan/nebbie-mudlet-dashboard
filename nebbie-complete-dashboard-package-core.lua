@@ -9,7 +9,7 @@
 -- docs/mudlet/analysis/RECOMMENDATION.md. Pattern prompt/eq basati su dati reali
 -- forniti dall'utente (docs/mudlet/analysis/Q&A.md, Round 3).
 
-local PKG_VER = "1.16.67"
+local PKG_VER = "1.16.68"
 local PKG_REPO = "wizardmorgan/nebbie-mudlet-dashboard"
 local PKG_FILE = "nebbie-complete-dashboard-package.mpackage"
 -- @main su jsDelivr puo' restare stale (osservato: restava 1.15.56 mentre tip
@@ -1218,6 +1218,9 @@ function NebbieDash.setCurrentCharacter(name, manual)
   end
   if type(NebbieDash.gruppoOnCharacterChanged) == "function" then
     NebbieDash.gruppoOnCharacterChanged(name)
+  end
+  if type(NebbieDash.recountOnCharacterChanged) == "function" then
+    NebbieDash.recountOnCharacterChanged(name)
   end
   if not manual then
     tempTimer(1.2, function()
@@ -7854,9 +7857,11 @@ NebbieDash.HELP_TEXT = {
   { "ngruppo cura sx|dx <spell>", "Esempio: ngruppo cura dx minor heal. Spell: heal, minor heal, cure critic, cure serious, cure light." },
   { "ngruppo refresh", "Rilegge HP, mana e movimento senza mostrare le righe di group." },
   { "nrecount", "Apre o chiude Recount. Anche Ctrl+Shift+R. Serve set pwp all." },
+  { "nrecount azzera|reset", "Svuota i totali di Recount." },
   { "nrecount danni|subiti|cure", "Cambia la scheda di Recount." },
   { "nrecount me|gt|goss", "Stampa il report a te, in gruppo o in gossip." },
   { "nrecount scontro|sessione", "Ultimo combattimento, oppure tutta la sessione." },
+  { "Recount: cambio toon", "Quando cambia il personaggio attivo, Recount si azzera." },
   { "Recount: clic scheda", "Clic su Danni, Subiti, Cure, Scontro o Sessione cambia la vista." },
 
   { section = "Loot, oro e gruppo" },
@@ -17827,6 +17832,9 @@ end
 
 local function recountConta(campo, chi, n)
   local r = rstate()
+  if not r.pg and NebbieDash.currentChar and NebbieDash.currentChar ~= "" then
+    r.pg = NebbieDash.currentChar
+  end
   recountEvento()
   recountSomma(r.sco[campo], chi, n)
   recountSomma(r.ses[campo], chi, n)
@@ -17957,7 +17965,20 @@ function NebbieDash.recountAzzera()
   local r = rstate()
   r.ses, r.sco = nuovoRecount(), nuovoRecount()
   r.firme = {}
+  r.ultimoCast = nil
   NebbieDash.recountMostra()
+end
+
+-- Al cambio di personaggio Recount riparte da zero, come Gruppo.
+-- Il primo rilevamento, e un nuovo login con lo stesso personaggio,
+-- non cancellano i totali gia' raccolti.
+function NebbieDash.recountOnCharacterChanged(name)
+  local r = rstate()
+  local prima = r.pg
+  r.pg = name
+  if prima and prima ~= "" and name and prima:lower() ~= tostring(name):lower() then
+    NebbieDash.recountAzzera()
+  end
 end
 
 local function recountNum(x)

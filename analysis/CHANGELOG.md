@@ -1,5 +1,10 @@
 # CHANGELOG — nebbie-complete-dashboard-package
 
+## 1.16.68 — 2026-12-28
+
+- **Recount**: al cambio di personaggio i totali si azzerano. Un nuovo
+  login con lo stesso personaggio li lascia com'erano.
+
 ## 1.16.67 — 2026-12-27
 
 - **Recount**: i danni restano solo ai membri del gruppo. Un nome del mob,

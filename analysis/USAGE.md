@@ -544,6 +544,12 @@ Se sei tu il capo, non parte. Digita `group` almeno una volta (o aspetta l'autos
 gia' lo manda) cosi' il capo viene memorizzato.
 
 
+## Gruppo e Recount — da 1.16.68
+
+Quando cambi personaggio, la finestra Recount si svuota da sola.
+Se rientri con lo stesso personaggio, i totali restano.
+`nrecount azzera` oppure `nrecount reset` svuota la schermata a mano.
+
 ## Gruppo e Recount — da 1.16.67
 
 Recount conta i danni solo per te e per il gruppo. Il nome del mob non
